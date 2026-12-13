@@ -1,0 +1,704 @@
+diff --git a/scripts/build_stream_regression_candidate.py b/scripts/build_stream_regression_candidate.py
+index 4ed06165..8c77755f 100644
+--- a/scripts/build_stream_regression_candidate.py
++++ b/scripts/build_stream_regression_candidate.py
+@@ -192,7 +192,7 @@ def build(output, presentation=False, arena_alias=False, arena_completion_safe=F
+           native_stage_records=False, soft_reset_cold_init=False,
+           transition_palette_blanking=False, menu_open_map_hold=False,
+           death_fade_white=False, menu_frame_reinstall=False,
+-          stage1_bronze_spike=False):
++          stage1_bronze_spike=False, arena_select_latch=False):
+     if menu_open_map_hold and not transition_palette_blanking:
+         raise ValueError('menu-open map hold requires the transition-palette-blanking chain')
+     if death_fade_white and not menu_open_map_hold:
+@@ -201,6 +201,8 @@ def build(output, presentation=False, arena_alias=False, arena_completion_safe=F
+         raise ValueError('menu-frame reinstall requires the death-fade-white chain')
+     if stage1_bronze_spike and not menu_frame_reinstall:
+         raise ValueError('stage1 bronze spike requires the menu-frame-reinstall chain')
++    if arena_select_latch and not stage1_bronze_spike:
++        raise ValueError('arena select latch requires the stage1-bronze-spike chain')
+     if transition_palette_blanking and not soft_reset_cold_init:
+         raise ValueError('transition palette blanking requires the soft-reset cold-init chain')
+     if soft_reset_cold_init and not native_stage_records:
+@@ -444,6 +446,15 @@ def build(output, presentation=False, arena_alias=False, arena_completion_safe=F
+                             builder=str(Path(bronze_spike.__file__).resolve()),
+                             builder_sha256=digest(Path(bronze_spike.__file__).read_bytes())))
+         parent = result
++    if arena_select_latch:
++        # #34: arena-only VBlank Select-edge latch delivered at the gameplay poll.
++        import build_arena_select_latch as select_latch
++        result = select_latch.build(parent, stock)
++        records.append(dict(name='arena-select-latch', parent_sha256=digest(parent),
++                            candidate_sha256=digest(result),
++                            builder=str(Path(select_latch.__file__).resolve()),
++                            builder_sha256=digest(Path(select_latch.__file__).read_bytes())))
++        parent = result
+     if source.read_bytes() != source_bytes:
+         raise ValueError('palette source changed during construction')
+     (output / 'candidate.gb').write_bytes(parent)
+@@ -485,8 +496,10 @@ def build(output, presentation=False, arena_alias=False, arena_completion_safe=F
+     receipt['death_fade_white'] = death_fade_white
+     receipt['menu_frame_reinstall'] = menu_frame_reinstall
+     receipt['stage1_bronze_spike'] = stage1_bronze_spike
++    receipt['arena_select_latch'] = arena_select_latch
+     if release_lock:
+-        receipt['deferred_issues'] = [34]
++        # #34 is closed by the arena-select-latch stage (the old select buffer stays out).
++        receipt['deferred_issues'] = [] if arena_select_latch else [34]
+     if secret_sound_alias:
+         receipt['qualification_warning'] = 'Secret low-health audio comparison fails; experimental construction only, not deployment approval.'
+     if return_fade:
+@@ -559,6 +572,8 @@ if __name__ == '__main__':
+                         help='requires --death-fade-white; reinstall the static pause-menu chrome before 1F60 (#73)')
+     parser.add_argument('--stage1-bronze-spike', action='store_true',
+                         help='requires --menu-frame-reinstall; Stage-1 spike body/connectors/caps use the weathered-bronze BG7 row')
++    parser.add_argument('--arena-select-latch', action='store_true',
++                        help='requires --stage1-bronze-spike; boss-arena VBlank Select-edge latch delivered at the gameplay poll (#34)')
+     args = parser.parse_args()
+     print(json.dumps(build(args.output, presentation=args.presentation, arena_alias=args.arena_alias,
+                            arena_completion_safe=args.arena_completion_safe,
+@@ -580,4 +595,5 @@ if __name__ == '__main__':
+                            menu_open_map_hold=args.menu_open_map_hold,
+                            death_fade_white=args.death_fade_white,
+                            menu_frame_reinstall=args.menu_frame_reinstall,
+-                           stage1_bronze_spike=args.stage1_bronze_spike), indent=2))
++                           stage1_bronze_spike=args.stage1_bronze_spike,
++                           arena_select_latch=args.arena_select_latch), indent=2))
+diff --git a/scripts/diagnostics/build_arena_select_latch.py b/scripts/diagnostics/build_arena_select_latch.py
+new file mode 100644
+index 00000000..90890983
+--- /dev/null
++++ b/scripts/diagnostics/build_arena_select_latch.py
+@@ -0,0 +1,284 @@
++#!/usr/bin/env python3
++"""#34: arena-scoped lossless Select latch (attract-neutral).
++
++Root cause. Native gameplay input is two-stage: the VBlank ISR samples JOYP
++into FF93 every frame, and the main loop's edge routine 00:00A8 turns FF93
++into FF94 = FF96 & (FF93 & ~FF95) once per gameplay iteration (00:0A56). A
++press that is sampled and released entirely between two gameplay polls is
++lost. Stock boss iterations are at most 6 frames; DX boss iterations reach 7
++frames (colorization/attribute publication waits), so a ~100 ms (6-frame)
++Select press can fall between polls in boss arenas.
++
++Fix. Record Select rising edges per VBlank and deliver a missed one at the
++next gameplay poll, as if the press had been held one frame longer.
++
++* Producer: the VBlank colorizer's arena-only branch 0D:711A (reached only
++  when D880 is a boss arena 0C..14) rendezvous-calls bank $25 through the
++  mapper-only 09BE ABI (no DC09 write; IME is already 0 in the ISR). It reads
++  the previous VBlank's FF93 sample, advances its own free-running arena
++  VBlank counter (DF93; FFD4 cannot be used because the native VBlank-wait
++  loops clear it), tracks the last seen Select level (DF92), and on a rising
++  edge stores the sample index DF93-1 (DF90) and the owner scene D880 (DF91). While the Select menu is open (FFE4 != 0) it only
++  tracks the level, disarms, and sets the menu marker DF95. It then rebuilds
++  the original DCBB test flags and returns; 0D:711F keeps RET NZ / XOR A /
++  POP HL / JP 6F8C (the never-executed NOP is dropped).
++* Consumer: the dead stock bytes at 00:0A63 (LDH A,[FF94] / AND 00 / JR Z,+0)
++  plus CALL 5050 become a mapper call into bank $25. It disarms, and ORs
++  FF96&04 into FF94 only if: armed, no menu since the last poll, same scene,
++  DD09 == 0, Select not held at this poll (native edge semantics own holds),
++  and the press was not already visible to the previous poll (stamp !=
++  DF94). It records this poll's sample index (DF93) in DF94 and tail-calls bank-1
++  5050 exactly as before.
++
++Attract neutrality. The demo path jumps from 0B39 to 0ABB and never executes
++00:0A56..0ABA, and attract never enters a boss arena, so neither patched site
++executes in attract; the shared ISR's non-arena paths are byte-identical.
++
++RAM. SVBK-1 DF90-DF95 inside the DX-owned DF00-DFEF block (zeroed by cold
++init and the soft-reset stub; OG uses DFxx only as stack from DFFF down).
++Scope limits: low-health alias scene 0B does not take the 711A branch, so it
++keeps native behavior there.
++"""
++from __future__ import annotations
++
++import argparse
++import hashlib
++import json
++from pathlib import Path
++
++ROOT = Path(__file__).resolve().parents[2]
++
++PARENT = 'db348784914e4470db2878724c41073cd0fe564602e6788598706a3315fdd8af'
++CANDIDATE: str | None = '87d33d4438f638c68c74aa2ba941bd2f6e756b0e045c4319bce00e8833e6dd83'
++BANK = 0x25
++
++
++def off(bank: int, addr: int) -> int:
++    return addr if bank == 0 else bank * 0x4000 + (addr - 0x4000)
++
++
++# 0D:711A..7124 arena-only DCBB test and boss-defeated exit.
++ARENA_SITE = off(0x0D, 0x711A)
++ARENA_PRE = bytes.fromhex('FABBDC B7 C0 AF 00 E1 C38C6F')
++ARENA_NEW = bytes.fromhex('3E25 CDBE09 C0 AF E1 C38C6F')
++
++# 00:0A63..0A6B dead stock edge test + CALL 5050 (gameplay input block only).
++POLL_SITE = 0x0A63
++POLL_PRE = bytes.fromhex('F094 E600 2800 CD5050')
++POLL_NEW = bytes.fromhex('3E25 CDBE09 CD8040 00')
++
++MAPPER = (0x09BE, bytes.fromhex('E099 EA0021 C9'))
++
++PRODUCER_ADDR = 0x4000
++PRODUCER = bytes.fromhex(
++    'E5'            # push hl
++    '2193DF'        # ld hl,DF93 (free-running arena VBlank counter)
++    '34'            # inc [hl]
++    '2D'            # dec l -> DF92 (last seen Select level)
++    'F0E4'          # ldh a,[FFE4] (Select menu open)
++    'A7'            # and a
++    '2017'          # jr nz,.menu
++    'F093'          # ldh a,[FF93] (previous VBlank sample)
++    'E604'          # and 04
++    'BE'            # cp [hl]
++    '77'            # ld [hl],a
++    '281A'          # jr z,.done (level unchanged)
++    'A7'            # and a
++    '2817'          # jr z,.done (release)
++    '2D'            # dec l -> DF91
++    'FA80D8'        # ld a,[D880]
++    '32'            # ld [hl-],a (owner scene) -> DF90
++    'FA93DF'        # ld a,[DF93]
++    '3D'            # dec a (index of the sample just read)
++    '77'            # ld [hl],a (stamp)
++    '180B'          # jr .done
++    # .menu
++    'F093'          # ldh a,[FF93]
++    'E604'          # and 04
++    '32'            # ld [hl-],a (track level) -> DF91
++    'AF'            # xor a
++    '77'            # ld [hl],a (disarm)
++    '3C'            # inc a
++    'EA95DF'        # ld [DF95],a (menu marker)
++    # .done: rebuild original DCBB flags, return to 0D:711F via rendezvous
++    'FABBDC'        # ld a,[DCBB]
++    'B7'            # or a
++    '3E0D'          # ld a,0D
++    'E1'            # pop hl
++    'C31C71'        # jp 711C (bank25: CALL 09BE -> 0D:711F)
++)
++
++CONSUMER_ADDR = 0x4080
++CONSUMER = bytes.fromhex(
++    'E5'            # push hl
++    'C5'            # push bc
++    'FA95DF'        # ld a,[DF95]
++    '47'            # ld b,a (menu marker)
++    'AF'            # xor a
++    'EA95DF'        # ld [DF95],a
++    '2191DF'        # ld hl,DF91
++    '4E'            # ld c,[hl] (owner)
++    '77'            # ld [hl],a (disarm)
++    '2D'            # dec l -> DF90 stamp
++    '79'            # ld a,c
++    'A7'            # and a
++    '2826'          # jr z,.save
++    '78'            # ld a,b
++    'A7'            # and a
++    '2022'          # jr nz,.save
++    'FA80D8'        # ld a,[D880]
++    'B9'            # cp c
++    '201C'          # jr nz,.save
++    'FA09DD'        # ld a,[DD09]
++    'A7'            # and a
++    '2016'          # jr nz,.save
++    'F095'          # ldh a,[FF95] (raw at this poll)
++    'E604'          # and 04
++    '2010'          # jr nz,.save
++    'FA94DF'        # ld a,[DF94] (previous poll's sample index)
++    'BE'            # cp [hl]
++    '280A'          # jr z,.save
++    'F096'          # ldh a,[FF96]
++    'E604'          # and 04
++    '47'            # ld b,a
++    'F094'          # ldh a,[FF94]
++    'B0'            # or b
++    'E094'          # ldh [FF94],a
++    # .save
++    'FA93DF'        # ld a,[DF93] (sample index visible to this poll)
++    'EA94DF'        # ld [DF94],a
++    'C1'            # pop bc
++    'E1'            # pop hl
++    'E5'            # push hl
++    'E5'            # push hl
++    'F802'          # ld hl,sp+2
++    '3650'          # ld [hl],50
++    '23'            # inc hl
++    '3650'          # ld [hl],50
++    'E1'            # pop hl  (stack: 5050, return 0A6B)
++    '3E01'          # ld a,01
++    'C3BE09'        # jp 09BE (map bank 1, RET into 1:5050)
++)
++
++# bank $25 rendezvous: arrival at 711F jumps to the producer; the producer's
++# exit JP 711C runs CALL 09BE in bank $25 and returns into 0D:711F.
++RENDEZVOUS_ADDR = 0x711C
++RENDEZVOUS = bytes.fromhex('CDBE09 C30040')
++
++
++def sha(data: bytes) -> str:
++    return hashlib.sha256(data).hexdigest()
++
++
++def update_checksums(rom: bytearray) -> None:
++    header = 0
++    for value in rom[0x0134:0x014D]:
++        header = (header - value - 1) & 0xFF
++    rom[0x014D] = header
++    rom[0x014E:0x0150] = ((sum(rom[:0x014E]) + sum(rom[0x0150:])) & 0xFFFF).to_bytes(2, 'big')
++
++
++def _jr_targets_ok() -> None:
++    # Static self-check of the hand-assembled relative branches.
++    def target(code, base, index):
++        return base + index + 2 + ((code[index + 1] ^ 0x80) - 0x80)
++    p = PRODUCER
++    assert target(p, PRODUCER_ADDR, 0x09) == PRODUCER_ADDR + 0x22  # .menu
++    assert p[0x22:0x24] == bytes.fromhex('F093')
++    for index in (0x11, 0x14, 0x20):
++        assert target(p, PRODUCER_ADDR, index) == PRODUCER_ADDR + 0x2D, hex(index)
++    assert p[0x2D:0x30] == bytes.fromhex('FABBDC')
++    c = CONSUMER
++    save = c.index(bytes.fromhex('FA93DFEA94DF'))
++    for index in (0x12, 0x16, 0x1C, 0x22, 0x28, 0x2E):
++        assert c[index] in (0x20, 0x28), hex(index)
++        assert target(c, 0, index) == save, (hex(index), target(c, 0, index), save)
++
++
++def changed_spans(_original: bytes | None = None) -> list[tuple[int, int]]:
++    b = BANK * 0x4000 - 0x4000
++    return [
++        (ARENA_SITE, ARENA_SITE + len(ARENA_NEW)),
++        (POLL_SITE, POLL_SITE + len(POLL_NEW)),
++        (b + PRODUCER_ADDR, b + PRODUCER_ADDR + len(PRODUCER)),
++        (b + CONSUMER_ADDR, b + CONSUMER_ADDR + len(CONSUMER)),
++        (b + RENDEZVOUS_ADDR, b + RENDEZVOUS_ADDR + len(RENDEZVOUS)),
++        (0x014D, 0x0150),
++    ]
++
++
++def build(parent: bytes, original: bytes | None = None) -> bytes:
++    _jr_targets_ok()
++    if sha(parent) != PARENT:
++        raise ValueError('exact stage1-bronze-spike parent required')
++    if parent[ARENA_SITE:ARENA_SITE + len(ARENA_PRE)] != ARENA_PRE:
++        raise ValueError('0D:711A arena branch differs')
++    if parent[POLL_SITE:POLL_SITE + len(POLL_PRE)] != POLL_PRE:
++        raise ValueError('00:0A63 gameplay poll tail differs')
++    if parent[MAPPER[0]:MAPPER[0] + len(MAPPER[1])] != MAPPER[1]:
++        raise ValueError('mapper-only 09BE ABI differs')
++    bank = parent[BANK * 0x4000:(BANK + 1) * 0x4000]
++    if bank != b'\xff' * 0x4000:
++        raise ValueError('bank $25 is not erased')
++    result = bytearray(parent)
++    result[ARENA_SITE:ARENA_SITE + len(ARENA_NEW)] = ARENA_NEW
++    result[POLL_SITE:POLL_SITE + len(POLL_NEW)] = POLL_NEW
++    for addr, code in ((PRODUCER_ADDR, PRODUCER), (CONSUMER_ADDR, CONSUMER),
++                       (RENDEZVOUS_ADDR, RENDEZVOUS)):
++        start = off(BANK, addr)
++        result[start:start + len(code)] = code
++    update_checksums(result)
++    out = bytes(result)
++    if CANDIDATE is not None and sha(out) != CANDIDATE:
++        raise ValueError(f'candidate identity drift: {sha(out)}')
++    return out
++
++
++def reconstruct_parent(rom: bytes, original: bytes | None = None) -> bytes:
++    """Invert only this stage (static oracle; never a playback ROM)."""
++    if CANDIDATE is not None and sha(rom) != CANDIDATE:
++        raise ValueError('not the exact arena-select-latch candidate')
++    errors = verify_installed(rom)
++    if errors:
++        raise ValueError('; '.join(errors))
++    parent = bytearray(rom)
++    parent[ARENA_SITE:ARENA_SITE + len(ARENA_PRE)] = ARENA_PRE
++    parent[POLL_SITE:POLL_SITE + len(POLL_PRE)] = POLL_PRE
++    parent[BANK * 0x4000:(BANK + 1) * 0x4000] = b'\xff' * 0x4000
++    update_checksums(parent)
++    out = bytes(parent)
++    if sha(out) != PARENT or build(out) != rom:
++        raise ValueError('arena-select-latch parent reconstruction failed')
++    return out
++
++
++def verify_installed(rom: bytes) -> list[str]:
++    errors = []
++    if rom[ARENA_SITE:ARENA_SITE + len(ARENA_NEW)] != ARENA_NEW:
++        errors.append('arena producer rendezvous not installed at 0D:711A')
++    if rom[POLL_SITE:POLL_SITE + len(POLL_NEW)] != POLL_NEW:
++        errors.append('gameplay consumer not installed at 00:0A63')
++    for addr, code in ((PRODUCER_ADDR, PRODUCER), (CONSUMER_ADDR, CONSUMER),
++                       (RENDEZVOUS_ADDR, RENDEZVOUS)):
++        start = off(BANK, addr)
++        if rom[start:start + len(code)] != code:
++            errors.append(f'bank $25:{addr:04X} payload differs')
++    return errors
++
++
++if __name__ == '__main__':
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument('parent', type=Path)
++    parser.add_argument('--output', type=Path, required=True)
++    args = parser.parse_args()
++    out = args.output.resolve()
++    if out.exists() or (ROOT / 'tmp').resolve() not in out.parents:
++        parser.error('fresh repository tmp directory required')
++    result = build(args.parent.read_bytes())
++    out.mkdir(parents=True)
++    (out / 'candidate.gb').write_bytes(result)
++    receipt = dict(issue=34, parent_sha256=PARENT, candidate_sha256=sha(result),
++                   builder_sha256=sha(Path(__file__).read_bytes()),
++                   spans=[[a, b] for a, b in changed_spans()])
++    (out / 'receipt.json').write_text(json.dumps(receipt, indent=2) + '\n')
++    print(json.dumps(receipt))
+diff --git a/scripts/diagnostics/build_stream_source_candidate.py b/scripts/diagnostics/build_stream_source_candidate.py
+index 82c6111b..5fa87bb6 100644
+--- a/scripts/diagnostics/build_stream_source_candidate.py
++++ b/scripts/diagnostics/build_stream_source_candidate.py
+@@ -47,6 +47,12 @@ Version10 appends stage1-bronze-spike: the Stage-1 rotating-spike body,
+ connectors and caps move from BG5 (shared with power pickups) onto the
+ Stage-1-only BG7 weathered-bronze row already used by the teeth. Data-only.
+ 
++Version11 appends arena-select-latch (#34): the boss-arena-only VBlank
++branch 0D:711A rendezvous-calls bank 25h to latch Select rising edges, and
++the dead stock bytes at 00:0A63 deliver a latched edge that fell between
++two gameplay polls. Neither site executes in attract, so attract timing is
++unchanged; the old select buffer stays out and #34 is no longer deferred.
++
+ Version9 appends menu-frame-reinstall (#73): a gameplay-only 00F0-style
+ trampoline at 00:1F60 maps bank $14, memcpy's the stock 00:212E chrome into
+ C4E0, then runs the original 1F60 body. Attract never calls 1F60; 00F0,
+@@ -92,9 +98,10 @@ FLAGS = {
+     "death_fade_white": True,
+     "menu_frame_reinstall": True,
+     "stage1_bronze_spike": True,
++    "arena_select_latch": True,
+ }
+ CONTRACT = {
+-    "schema": "penta-stream-release-lock-original-source-build-v10",
++    "schema": "penta-stream-release-lock-original-source-build-v11",
+     "status": "source-build-pass",
+     "source_parent_profile": restart.CONTRACT["schema"],
+     "source_parent_sha256": restart.CONTRACT["candidate_sha256"],
+@@ -117,16 +124,16 @@ CONTRACT = {
+         "title-glyph-retry-window", "native-stage-records",
+         "soft-reset-cold-init", "transition-palette-blanking",
+         "menu-open-map-hold", "death-fade-white", "menu-frame-reinstall",
+-        "stage1-bronze-spike",
++        "stage1-bronze-spike", "arena-select-latch",
+     ],
+     "historical_evidence_consumed": False,
+     "retained_candidate_roms_read": False,
+     "fresh_live_qualification": False,
+     "audience_approval_recorded": False,
+     "release_qualification": False,
+-    "deferred_issues": [34],
++    "deferred_issues": [],
+     "candidate_sha256": (
+-        "db348784914e4470db2878724c41073cd0fe564602e6788598706a3315fdd8af"
++        "87d33d4438f638c68c74aa2ba941bd2f6e756b0e045c4319bce00e8833e6dd83"
+     ),
+ }
+ RECEIPT_KEYS = set(CONTRACT) | {
+@@ -233,7 +240,7 @@ def verify_receipt(path: Path, expected_rom: bytes, palette: Path = DEFAULT_PALE
+             name = "release_lock_chain"
+         elif key in ("native_stage_records", "soft_reset_cold_init", "transition_palette_blanking",
+                     "menu_open_map_hold", "death_fade_white", "menu_frame_reinstall",
+-                    "stage1_bronze_spike"):
++                    "stage1_bronze_spike", "arena_select_latch"):
+             name = key
+         else:
+             name = key if key.startswith("experimental_") else "experimental_" + key
+diff --git a/scripts/diagnostics/lowhealth_candidate_lineage.py b/scripts/diagnostics/lowhealth_candidate_lineage.py
+index 3cdcb0ab..f63ecba4 100644
+--- a/scripts/diagnostics/lowhealth_candidate_lineage.py
++++ b/scripts/diagnostics/lowhealth_candidate_lineage.py
+@@ -24,8 +24,11 @@ DEATH_FADE_SHA = '23aa5f44f604d120877169f7dfa32186c3b089afbbadae4618b5cd06e7cb7d
+ MENU_FRAME_SHA = '01f8e0b22719a438c9c28f16c09c5bde8ae06f3f8561ffe0c88c08ba02b39d20'
+ # Stage-1 weathered-bronze spike body on BG7 (build_stage1_bronze_spike_v10).
+ BRONZE_SPIKE_SHA = 'db348784914e4470db2878724c41073cd0fe564602e6788598706a3315fdd8af'
++# #34 arena-scoped Select latch (build_arena_select_latch).
++ARENA_SELECT_SHA = '87d33d4438f638c68c74aa2ba941bd2f6e756b0e045c4319bce00e8833e6dd83'
+ TITLE_SHAS = {TITLE_CANDIDATE_SHA, TITLE_RETRY_SHA, NATIVE_RECORDS_SHA, SOFT_RESET_SHA,
+-              TRANSITION_SHA, MENU_HOLD_SHA, DEATH_FADE_SHA, MENU_FRAME_SHA, BRONZE_SPIKE_SHA}
++              TRANSITION_SHA, MENU_HOLD_SHA, DEATH_FADE_SHA, MENU_FRAME_SHA, BRONZE_SPIKE_SHA,
++              ARENA_SELECT_SHA}
+ COMPILER_HEX = (
+     'f0fffe04c28d78f0b7d603fe06d28d783e01e070fa80d8fe0b2807'
+     '3e03e070c38d783e03e070f0bafe012004afea7fd43e18e0e0'
+@@ -59,6 +62,14 @@ def _original():
+     return (Path(__file__).resolve().parents[2] / 'rom/Penta Dragon (J).gb').read_bytes()
+ 
+ 
++def arena_select_parent(rom):
++    """Invert only the final #34 arena-select-latch stage (exact rebuild)."""
++    if hashlib.sha256(rom).hexdigest() != ARENA_SELECT_SHA:
++        raise ValueError('not the exact arena-select-latch candidate')
++    import build_arena_select_latch as latch
++    return latch.reconstruct_parent(rom, _original())
++
++
+ def bronze_spike_parent(rom):
+     """Invert only the final bronze-spike v10 stage (exact rebuild)."""
+     if hashlib.sha256(rom).hexdigest() != BRONZE_SPIKE_SHA:
+@@ -122,9 +133,11 @@ def native_records_intersects(start, end):
+     import build_menu_open_map_hold as hold
+     import build_death_fade_white as fade
+     import build_menu_frame_reinstall as menu_frame
++    import build_arena_select_latch as latch
+     spans = (records.changed_spans(_original()) + soft.changed_spans(_original())
+              + blanking.changed_spans(_original()) + hold.changed_spans(_original())
+-             + fade.changed_spans(_original()) + menu_frame.changed_spans(_original()))
++             + fade.changed_spans(_original()) + menu_frame.changed_spans(_original())
++             + [span for span in latch.changed_spans() if span != (0x014D, 0x0150)])
+     # Approved #83 carve-out (2026-11-09): the 6-byte 14:7F1D LY-window change
+     # is owned by transition-palette-blanking and is reverted by
+     # reconstruct_parent / title_parent before bank-20 components are
+@@ -147,6 +160,9 @@ def native_records_intersects(start, end):
+ def title_parent(rom):
+     """Authenticate the entire footer extension; no runtime substitution."""
+     identity = hashlib.sha256(rom).hexdigest()
++    if identity == ARENA_SELECT_SHA:
++        rom = arena_select_parent(rom)
++        identity = hashlib.sha256(rom).hexdigest()
+     if identity == BRONZE_SPIKE_SHA:
+         rom = bronze_spike_parent(rom)
+         identity = hashlib.sha256(rom).hexdigest()
+@@ -197,7 +213,7 @@ def authenticated_parent(rom, *ranges):
+                 raise ValueError('invalid component range')
+             if start < 0x36e00 and 0x36da7 < end:
+                 raise ValueError('component intersects title-read delta')
+-            if (hashlib.sha256(rom).hexdigest() in (NATIVE_RECORDS_SHA, SOFT_RESET_SHA, TRANSITION_SHA, MENU_HOLD_SHA, DEATH_FADE_SHA, MENU_FRAME_SHA, BRONZE_SPIKE_SHA)
++            if (hashlib.sha256(rom).hexdigest() in (NATIVE_RECORDS_SHA, SOFT_RESET_SHA, TRANSITION_SHA, MENU_HOLD_SHA, DEATH_FADE_SHA, MENU_FRAME_SHA, BRONZE_SPIKE_SHA, ARENA_SELECT_SHA)
+                     and native_records_intersects(start, end)):
+                 raise ValueError('component intersects native stage-record delta')
+         return authenticated_parent(title_parent(rom), *ranges)
+@@ -234,30 +250,33 @@ def source_replay(rom):
+         import build_title_glyph_read_window as glyph
+         image = glyph.build(image)
+     elif hashlib.sha256(rom).hexdigest() in (TITLE_RETRY_SHA, NATIVE_RECORDS_SHA, SOFT_RESET_SHA,
+-                                             TRANSITION_SHA, MENU_HOLD_SHA, DEATH_FADE_SHA, MENU_FRAME_SHA, BRONZE_SPIKE_SHA):
++                                             TRANSITION_SHA, MENU_HOLD_SHA, DEATH_FADE_SHA, MENU_FRAME_SHA, BRONZE_SPIKE_SHA, ARENA_SELECT_SHA):
+         import build_title_glyph_retry_window as glyph
+         image = glyph.build(image)
+-        if hashlib.sha256(rom).hexdigest() in (NATIVE_RECORDS_SHA, SOFT_RESET_SHA, TRANSITION_SHA, MENU_HOLD_SHA, DEATH_FADE_SHA, MENU_FRAME_SHA, BRONZE_SPIKE_SHA):
++        if hashlib.sha256(rom).hexdigest() in (NATIVE_RECORDS_SHA, SOFT_RESET_SHA, TRANSITION_SHA, MENU_HOLD_SHA, DEATH_FADE_SHA, MENU_FRAME_SHA, BRONZE_SPIKE_SHA, ARENA_SELECT_SHA):
+             import build_native_stage_records as records
+             image = records.build(image, _original())
+-        if hashlib.sha256(rom).hexdigest() in (SOFT_RESET_SHA, TRANSITION_SHA, MENU_HOLD_SHA, DEATH_FADE_SHA, MENU_FRAME_SHA, BRONZE_SPIKE_SHA):
++        if hashlib.sha256(rom).hexdigest() in (SOFT_RESET_SHA, TRANSITION_SHA, MENU_HOLD_SHA, DEATH_FADE_SHA, MENU_FRAME_SHA, BRONZE_SPIKE_SHA, ARENA_SELECT_SHA):
+             import build_soft_reset_cold_init as soft
+             image = soft.build(image, _original())
+-        if hashlib.sha256(rom).hexdigest() in (TRANSITION_SHA, MENU_HOLD_SHA, DEATH_FADE_SHA, MENU_FRAME_SHA, BRONZE_SPIKE_SHA):
++        if hashlib.sha256(rom).hexdigest() in (TRANSITION_SHA, MENU_HOLD_SHA, DEATH_FADE_SHA, MENU_FRAME_SHA, BRONZE_SPIKE_SHA, ARENA_SELECT_SHA):
+             import build_transition_palette_blanking as blanking
+             image = blanking.build(image, _original())
+-        if hashlib.sha256(rom).hexdigest() in (MENU_HOLD_SHA, DEATH_FADE_SHA, MENU_FRAME_SHA, BRONZE_SPIKE_SHA):
++        if hashlib.sha256(rom).hexdigest() in (MENU_HOLD_SHA, DEATH_FADE_SHA, MENU_FRAME_SHA, BRONZE_SPIKE_SHA, ARENA_SELECT_SHA):
+             import build_menu_open_map_hold as hold
+             image = hold.build(image, _original())
+-        if hashlib.sha256(rom).hexdigest() in (DEATH_FADE_SHA, MENU_FRAME_SHA, BRONZE_SPIKE_SHA):
++        if hashlib.sha256(rom).hexdigest() in (DEATH_FADE_SHA, MENU_FRAME_SHA, BRONZE_SPIKE_SHA, ARENA_SELECT_SHA):
+             import build_death_fade_white as fade
+             image = fade.build(image, _original())
+-        if hashlib.sha256(rom).hexdigest() in (MENU_FRAME_SHA, BRONZE_SPIKE_SHA):
++        if hashlib.sha256(rom).hexdigest() in (MENU_FRAME_SHA, BRONZE_SPIKE_SHA, ARENA_SELECT_SHA):
+             import build_menu_frame_reinstall as menu_frame
+             image = menu_frame.build(image, _original())
+-        if hashlib.sha256(rom).hexdigest() == BRONZE_SPIKE_SHA:
++        if hashlib.sha256(rom).hexdigest() in (BRONZE_SPIKE_SHA, ARENA_SELECT_SHA):
+             import build_stage1_bronze_spike_v10 as bronze
+             image = bronze.build(image, _original())
++        if hashlib.sha256(rom).hexdigest() == ARENA_SELECT_SHA:
++            import build_arena_select_latch as latch
++            image = latch.build(image, _original())
+     if image != rom:
+         raise ValueError('low-health source replay differs from pinned candidate')
+     return parent, image
+@@ -270,7 +289,7 @@ def dispatcher_overlay(rom, offset, payload):
+     if hashlib.sha256(rom).hexdigest() in TITLE_SHAS:
+         if offset < 0x36e00 and 0x36da7 < offset + len(payload):
+             raise ValueError('unowned title-read change in dispatcher component')
+-        if (hashlib.sha256(rom).hexdigest() in (NATIVE_RECORDS_SHA, SOFT_RESET_SHA, TRANSITION_SHA, MENU_HOLD_SHA, DEATH_FADE_SHA, MENU_FRAME_SHA, BRONZE_SPIKE_SHA)
++        if (hashlib.sha256(rom).hexdigest() in (NATIVE_RECORDS_SHA, SOFT_RESET_SHA, TRANSITION_SHA, MENU_HOLD_SHA, DEATH_FADE_SHA, MENU_FRAME_SHA, BRONZE_SPIKE_SHA, ARENA_SELECT_SHA)
+                 and native_records_intersects(offset, offset + len(payload))):
+             raise ValueError('unowned native stage-record change in dispatcher component')
+         return dispatcher_overlay(title_parent(rom), offset, payload)
+@@ -300,10 +319,14 @@ def _transition_wait_reverted(rom):
+     FFC4 clear is reverted the same way when the tip is menu-open-map-hold.
+     """
+     identity = hashlib.sha256(rom).hexdigest()
+-    if identity not in (TRANSITION_SHA, MENU_HOLD_SHA, DEATH_FADE_SHA, MENU_FRAME_SHA, BRONZE_SPIKE_SHA):
++    if identity not in (TRANSITION_SHA, MENU_HOLD_SHA, DEATH_FADE_SHA, MENU_FRAME_SHA, BRONZE_SPIKE_SHA, ARENA_SELECT_SHA):
+         return rom
+     import build_transition_palette_blanking as blanking
+     out = bytearray(rom)
++    if identity == ARENA_SELECT_SHA:
++        import build_arena_select_latch as latch
++        out = bytearray(latch.reconstruct_parent(bytes(out), _original()))
++        identity = hashlib.sha256(bytes(out)).hexdigest()
+     if identity == BRONZE_SPIKE_SHA:
+         import build_stage1_bronze_spike_v10 as bronze
+         out = bytearray(bronze.reconstruct_parent(bytes(out), _original()))
+diff --git a/scripts/diagnostics/stream_source_profile.py b/scripts/diagnostics/stream_source_profile.py
+index 92bff744..65341899 100644
+--- a/scripts/diagnostics/stream_source_profile.py
++++ b/scripts/diagnostics/stream_source_profile.py
+@@ -12,7 +12,7 @@ import build_stream_source_candidate as builder
+ 
+ 
+ PROFILE = {
+-    "name": "stream-release-lock-original-source-v10",
++    "name": "stream-release-lock-original-source-v11",
+     "expanded_ted": True,
+     "native_sparse": True,
+     "native_pose_table": True,
+diff --git a/scripts/diagnostics/test_stream_source_profile.py b/scripts/diagnostics/test_stream_source_profile.py
+index e08527bf..6b22b3ca 100644
+--- a/scripts/diagnostics/test_stream_source_profile.py
++++ b/scripts/diagnostics/test_stream_source_profile.py
+@@ -33,11 +33,11 @@ class StreamSourceProfileTests(unittest.TestCase):
+                 self.assertEqual(error.exception.code, 2)
+ 
+     def test_profile_and_contract_pins(self):
+-        self.assertEqual(profile.PROFILE["name"], "stream-release-lock-original-source-v10")
++        self.assertEqual(profile.PROFILE["name"], "stream-release-lock-original-source-v11")
+         self.assertTrue(profile.PROFILE["expanded_ted"])
+         self.assertEqual(builder.CONTRACT["candidate_sha256"],
+-                         "db348784914e4470db2878724c41073cd0fe564602e6788598706a3315fdd8af")
+-        self.assertEqual(builder.CONTRACT['construction_order'][-17:], [
++                         "87d33d4438f638c68c74aa2ba941bd2f6e756b0e045c4319bce00e8833e6dd83")
++        self.assertEqual(builder.CONTRACT['construction_order'][-18:], [
+             'clean-stage-headers', 'score-oam-publish', 'score-attribute-clear',
+             'enemy-projectile-palette', 'boss-prelude-rearm',
+             'later-lowhealth-dispatch', 'later-lowhealth-timer-yield',
+@@ -45,17 +45,18 @@ class StreamSourceProfileTests(unittest.TestCase):
+             'title-glyph-retry-window', 'native-stage-records',
+             'soft-reset-cold-init', 'transition-palette-blanking',
+             'menu-open-map-hold', 'death-fade-white', 'menu-frame-reinstall',
+-            'stage1-bronze-spike'])
++            'stage1-bronze-spike', 'arena-select-latch'])
+         for flag in ('clean_stage_headers', 'score_card_cleanup',
+                      'separate_enemy_projectiles', 'boss_prelude_rearm',
+                      'later_lowhealth_timer', 'later_lowhealth_camera',
+                      'title_glyph_retry_window', 'native_stage_records',
+                      'soft_reset_cold_init', 'transition_palette_blanking',
+                      'menu_open_map_hold', 'death_fade_white',
+-                     'menu_frame_reinstall', 'stage1_bronze_spike'):
++                     'menu_frame_reinstall', 'stage1_bronze_spike',
++                     'arena_select_latch'):
+             self.assertIs(builder.FLAGS[flag], True)
+         self.assertTrue(builder.CONTRACT["chain_flags"]["release_lock"])
+-        self.assertEqual(builder.CONTRACT["deferred_issues"], [34])
++        self.assertEqual(builder.CONTRACT["deferred_issues"], [])
+         self.assertNotIn("select-buffer", builder.CONTRACT["construction_order"])
+         self.assertEqual(builder.CONTRACT["source_parent_sha256"][:8], "c693eafb")
+         self.assertFalse(builder.CONTRACT["chain_flags"]["experimental_late_return_fade"])
+diff --git a/scripts/diagnostics/verify_playtest_boss_handoff.py b/scripts/diagnostics/verify_playtest_boss_handoff.py
+index 656cd3f9..2d9936a0 100644
+--- a/scripts/diagnostics/verify_playtest_boss_handoff.py
++++ b/scripts/diagnostics/verify_playtest_boss_handoff.py
+@@ -106,6 +106,9 @@ def broken_control(rom):
+             # Stage-1 bronze-spike v10; rearm-only reversal of that child.
+             lowhealth_candidate_lineage.BRONZE_SPIKE_SHA:
+                 "e721f6a9d243e8d1f8f5f3be087e8f975d55b35d53a4c3c1566f5e6e42ea02d2",
++            # #34 arena-select-latch v11; rearm-only reversal of that child.
++            lowhealth_candidate_lineage.ARENA_SELECT_SHA:
++                "1a902e1a59278cd8fbf3f6c45ce3e9417b84392311698f9fe22b47026a7a868e",
+         }[hashlib.sha256(rom).hexdigest()]
+     # The experimental descendant's control retains all low-health changes:
+     # revert only prelude rearm. It is not a historical played parent.
+diff --git a/scripts/diagnostics/verify_suite_receipt.py b/scripts/diagnostics/verify_suite_receipt.py
+index ce050c19..6de66163 100755
+--- a/scripts/diagnostics/verify_suite_receipt.py
++++ b/scripts/diagnostics/verify_suite_receipt.py
+@@ -173,6 +173,7 @@ def main() -> int:
+         "stream-release-lock-original-source-v8",
+         "stream-release-lock-original-source-v9",
+         "stream-release-lock-original-source-v10",
++        "stream-release-lock-original-source-v11",
+     }:
+         # The release-lock stream source carries the secret-stock 1 MiB
+         # expansion (header 0x148 = $05); its builder pins the exact image.
+@@ -261,6 +262,7 @@ def main() -> int:
+             "stream-release-lock-original-source-v8",
+             "stream-release-lock-original-source-v9",
+             "stream-release-lock-original-source-v10",
++            "stream-release-lock-original-source-v11",
+         }
+         else None
+     )
+diff --git a/scripts/mister_palette_bridge.py b/scripts/mister_palette_bridge.py
+index 7022e9bd..c22e2599 100644
+--- a/scripts/mister_palette_bridge.py
++++ b/scripts/mister_palette_bridge.py
+@@ -57,6 +57,9 @@ MENU_FRAME_LAYOUT_PIN = 'a124de7b709e116e13bd6ae142fab4c6301a4dddfe862940878482e
+ # v10 weathered-bronze Stage-1 spike body on BG7; offline pin only.
+ BRONZE_SPIKE_PIN = 'db348784914e4470db2878724c41073cd0fe564602e6788598706a3315fdd8af'
+ BRONZE_SPIKE_LAYOUT_PIN = '16bd56494b829e847e40add8b6b772bf9119b2cedf273d2ce04bd3738ca7191b'
++# #34 arena-select-latch (v11): code-only bank-0/0D hooks + bank-$25 latch; offline pin only.
++ARENA_SELECT_PIN = '87d33d4438f638c68c74aa2ba941bd2f6e756b0e045c4319bce00e8833e6dd83'
++ARENA_SELECT_LAYOUT_PIN = '31200e71a49a5ef459e09a8b05478bc64103ce07108df1eaa8198ad23180459d'
+ # Exact late-return layout with ONLY primary rows/global checksum normalized.
+ STAGE1_LAYOUT_PIN = '3521f83aaf36fdf9a5f82fdefd603e7b289fa9a58fa46447c17d441209cf83c2'
+ SOURCE = ROOT / 'tmp/stream-tonight/Penta Dragon DX v3.01.gbc'
+@@ -122,7 +125,8 @@ def stage1_layout_supported(rom):
+     return primary_layout_digest(rom) in (STAGE1_LAYOUT_PIN, PLAYTEST_LAYOUT_PIN,
+                                         TITLE_RETRY_LAYOUT_PIN, NATIVE_RECORDS_LAYOUT_PIN,
+                                         SOFT_RESET_LAYOUT_PIN, TRANSITION_LAYOUT_PIN, MENU_HOLD_LAYOUT_PIN,
+-                                        DEATH_FADE_LAYOUT_PIN, MENU_FRAME_LAYOUT_PIN, BRONZE_SPIKE_LAYOUT_PIN)
++                                        DEATH_FADE_LAYOUT_PIN, MENU_FRAME_LAYOUT_PIN, BRONZE_SPIKE_LAYOUT_PIN,
++                                        ARENA_SELECT_LAYOUT_PIN)
+ 
+ 
+ def labels_for_rom(rom):
+@@ -131,7 +135,8 @@ def labels_for_rom(rom):
+     if primary_layout_digest(rom) in (PLAYTEST_LAYOUT_PIN, TITLE_RETRY_LAYOUT_PIN,
+                                       NATIVE_RECORDS_LAYOUT_PIN, SOFT_RESET_LAYOUT_PIN,
+                                       TRANSITION_LAYOUT_PIN, MENU_HOLD_LAYOUT_PIN,
+-                                      DEATH_FADE_LAYOUT_PIN, MENU_FRAME_LAYOUT_PIN, BRONZE_SPIKE_LAYOUT_PIN):
++                                      DEATH_FADE_LAYOUT_PIN, MENU_FRAME_LAYOUT_PIN, BRONZE_SPIKE_LAYOUT_PIN,
++                                      ARENA_SELECT_LAYOUT_PIN):
+         labels[7] = ('Sara’s weapon shots & effects',
+                      'OBJ0 · Player weapon primary palette; dragon-shot overrides are separate. Historical API key: EnemyProjectile.')
+         labels[10] = ('Enemy bullets & crows',
+@@ -245,7 +250,7 @@ class Bridge:
+         WORK.mkdir(parents=True, exist_ok=True)
+         self.rom = Path(source).read_bytes()
+         self.source_pin = sha(self.rom)
+-        if self.source_pin not in (PIN, ROW_GUARD_PIN, SARA_ATOMIC_PIN, TED_MENU_PIN, STAR_PIN, RETURN_FADE_PIN, LATE_RETURN_PIN, PLAYTEST_PIN, TITLE_RETRY_PIN, NATIVE_RECORDS_PIN, SOFT_RESET_PIN, TRANSITION_PIN, MENU_HOLD_PIN, DEATH_FADE_PIN, MENU_FRAME_PIN, BRONZE_SPIKE_PIN):
++        if self.source_pin not in (PIN, ROW_GUARD_PIN, SARA_ATOMIC_PIN, TED_MENU_PIN, STAR_PIN, RETURN_FADE_PIN, LATE_RETURN_PIN, PLAYTEST_PIN, TITLE_RETRY_PIN, NATIVE_RECORDS_PIN, SOFT_RESET_PIN, TRANSITION_PIN, MENU_HOLD_PIN, DEATH_FADE_PIN, MENU_FRAME_PIN, BRONZE_SPIKE_PIN, ARENA_SELECT_PIN):
+             raise ValueError('Starting ROM does not match an exact supported pin')
+         self.stem = 'Penta-Dragon-DX-' + self.source_pin[:12]
+         self.history = []
+diff --git a/tests/test_mister_palette_bridge.py b/tests/test_mister_palette_bridge.py
+index 5f1ec848..e2f1c33e 100644
+--- a/tests/test_mister_palette_bridge.py
++++ b/tests/test_mister_palette_bridge.py
+@@ -83,7 +83,8 @@ class PaletteTests(unittest.TestCase):
+ 
+     def test_supported_sources_get_distinct_stems_without_hardware_calls(self):
+         for pin in (m.PIN, m.ROW_GUARD_PIN, m.SARA_ATOMIC_PIN, m.TED_MENU_PIN, m.STAR_PIN, m.RETURN_FADE_PIN,
+-                    m.MENU_HOLD_PIN, m.DEATH_FADE_PIN, m.MENU_FRAME_PIN, m.BRONZE_SPIKE_PIN):
++                    m.MENU_HOLD_PIN, m.DEATH_FADE_PIN, m.MENU_FRAME_PIN, m.BRONZE_SPIKE_PIN,
++                    m.ARENA_SELECT_PIN):
+             with patch.object(Path, 'read_bytes', return_value=b'fixture'), \
+                  patch.object(m, 'sha', return_value=pin), \
+                  patch.object(m.Bridge, 'ssh', side_effect=AssertionError('hardware access')):
+@@ -365,10 +366,13 @@ class PaletteTests(unittest.TestCase):
+         self.assertEqual(m.MENU_FRAME_LAYOUT_PIN, 'a124de7b709e116e13bd6ae142fab4c6301a4dddfe862940878482e124480856')
+         self.assertEqual(m.BRONZE_SPIKE_PIN, 'db348784914e4470db2878724c41073cd0fe564602e6788598706a3315fdd8af')
+         self.assertEqual(m.BRONZE_SPIKE_LAYOUT_PIN, '16bd56494b829e847e40add8b6b772bf9119b2cedf273d2ce04bd3738ca7191b')
++        self.assertEqual(m.ARENA_SELECT_PIN, '87d33d4438f638c68c74aa2ba941bd2f6e756b0e045c4319bce00e8833e6dd83')
++        self.assertEqual(m.ARENA_SELECT_LAYOUT_PIN, '31200e71a49a5ef459e09a8b05478bc64103ce07108df1eaa8198ad23180459d')
+         for label, path, pin, layout in (
+             ('death-fade', m.ROOT/'tmp/death-fade-white-en/JP.gb', m.DEATH_FADE_PIN, m.DEATH_FADE_LAYOUT_PIN),
+             ('menu-frame', m.ROOT/'tmp/menu-frame-trial-1110/candidate.gb', m.MENU_FRAME_PIN, m.MENU_FRAME_LAYOUT_PIN),
+             ('bronze-spike', m.ROOT/'tmp/bronze-v10-first/candidate.gb', m.BRONZE_SPIKE_PIN, m.BRONZE_SPIKE_LAYOUT_PIN),
++            ('arena-select', m.ROOT/'tmp/i34/build-v11/candidate.gb', m.ARENA_SELECT_PIN, m.ARENA_SELECT_LAYOUT_PIN),
+         ):
+             if not path.is_file():
+                 continue
