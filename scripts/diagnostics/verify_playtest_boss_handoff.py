@@ -106,6 +106,9 @@ def broken_control(rom):
             # Stage-1 bronze-spike v10; rearm-only reversal of that child.
             lowhealth_candidate_lineage.BRONZE_SPIKE_SHA:
                 "e721f6a9d243e8d1f8f5f3be087e8f975d55b35d53a4c3c1566f5e6e42ea02d2",
+            # #91 cave-bonus attribute LUT order; rearm-only reversal of that child.
+            lowhealth_candidate_lineage.CAVE_LUT_SHA:
+                "29b1103cdb0218fd71d825edcd4ac347ba5a70ac0c93b0513fbd51750294dc4b",
         }[hashlib.sha256(rom).hexdigest()]
     # The experimental descendant's control retains all low-health changes:
     # revert only prelude rearm. It is not a historical played parent.

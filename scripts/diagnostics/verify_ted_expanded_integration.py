@@ -317,11 +317,15 @@ def main() -> int:
             for start, end in arena_spans
         )
         import build_stage1_bronze_spike_v10 as bronze
+        import build_cave_bonus_attribute_lut as cave_lut
+        tip = rom
+        if hashlib.sha256(tip).hexdigest() == cave_lut.CANDIDATE:
+            tip = cave_lut.reconstruct_parent(tip)
         if (
             not current_arena_spans_exact
-            and hashlib.sha256(rom).hexdigest() == bronze.CANDIDATE
+            and hashlib.sha256(tip).hexdigest() == bronze.CANDIDATE
         ):
-            parent = bronze.reconstruct_parent(rom)
+            parent = bronze.reconstruct_parent(tip)
             bank_start = ARENA_SEMANTIC_HELPER_BANK * BANK_SIZE
             parent_bank = parent[bank_start:bank_start + BANK_SIZE]
             allowed: set[int] = set()

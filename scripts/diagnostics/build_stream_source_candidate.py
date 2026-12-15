@@ -92,9 +92,10 @@ FLAGS = {
     "death_fade_white": True,
     "menu_frame_reinstall": True,
     "stage1_bronze_spike": True,
+    "cave_bonus_attribute_lut": True,
 }
 CONTRACT = {
-    "schema": "penta-stream-release-lock-original-source-build-v10",
+    "schema": "penta-stream-release-lock-original-source-build-v11",
     "status": "source-build-pass",
     "source_parent_profile": restart.CONTRACT["schema"],
     "source_parent_sha256": restart.CONTRACT["candidate_sha256"],
@@ -118,6 +119,7 @@ CONTRACT = {
         "soft-reset-cold-init", "transition-palette-blanking",
         "menu-open-map-hold", "death-fade-white", "menu-frame-reinstall",
         "stage1-bronze-spike",
+        "cave-bonus-attribute-lut",
     ],
     "historical_evidence_consumed": False,
     "retained_candidate_roms_read": False,
@@ -126,7 +128,7 @@ CONTRACT = {
     "release_qualification": False,
     "deferred_issues": [34],
     "candidate_sha256": (
-        "db348784914e4470db2878724c41073cd0fe564602e6788598706a3315fdd8af"
+        "62ee94946c7332115789520e2664703bfbf37b02913384a4836aa273e9d7b076"
     ),
 }
 RECEIPT_KEYS = set(CONTRACT) | {
@@ -233,7 +235,7 @@ def verify_receipt(path: Path, expected_rom: bytes, palette: Path = DEFAULT_PALE
             name = "release_lock_chain"
         elif key in ("native_stage_records", "soft_reset_cold_init", "transition_palette_blanking",
                     "menu_open_map_hold", "death_fade_white", "menu_frame_reinstall",
-                    "stage1_bronze_spike"):
+                    "stage1_bronze_spike", "cave_bonus_attribute_lut"):
             name = key
         else:
             name = key if key.startswith("experimental_") else "experimental_" + key
