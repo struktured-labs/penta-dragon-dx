@@ -47,6 +47,12 @@ Version10 appends stage1-bronze-spike: the Stage-1 rotating-spike body,
 connectors and caps move from BG5 (shared with power pickups) onto the
 Stage-1-only BG7 weathered-bronze row already used by the teeth. Data-only.
 
+Version11 appends arena-select-latch (#34): the boss-arena-only VBlank
+branch 0D:711A rendezvous-calls bank 25h to latch Select rising edges, and
+the dead stock bytes at 00:0A63 deliver a latched edge that fell between
+two gameplay polls. Neither site executes in attract, so attract timing is
+unchanged; the old select buffer stays out and #34 is no longer deferred.
+
 Version9 appends menu-frame-reinstall (#73): a gameplay-only 00F0-style
 trampoline at 00:1F60 maps bank $14, memcpy's the stock 00:212E chrome into
 C4E0, then runs the original 1F60 body. Attract never calls 1F60; 00F0,
@@ -92,9 +98,10 @@ FLAGS = {
     "death_fade_white": True,
     "menu_frame_reinstall": True,
     "stage1_bronze_spike": True,
+    "arena_select_latch": True,
 }
 CONTRACT = {
-    "schema": "penta-stream-release-lock-original-source-build-v10",
+    "schema": "penta-stream-release-lock-original-source-build-v11",
     "status": "source-build-pass",
     "source_parent_profile": restart.CONTRACT["schema"],
     "source_parent_sha256": restart.CONTRACT["candidate_sha256"],
@@ -117,16 +124,16 @@ CONTRACT = {
         "title-glyph-retry-window", "native-stage-records",
         "soft-reset-cold-init", "transition-palette-blanking",
         "menu-open-map-hold", "death-fade-white", "menu-frame-reinstall",
-        "stage1-bronze-spike",
+        "stage1-bronze-spike", "arena-select-latch",
     ],
     "historical_evidence_consumed": False,
     "retained_candidate_roms_read": False,
     "fresh_live_qualification": False,
     "audience_approval_recorded": False,
     "release_qualification": False,
-    "deferred_issues": [34],
+    "deferred_issues": [],
     "candidate_sha256": (
-        "db348784914e4470db2878724c41073cd0fe564602e6788598706a3315fdd8af"
+        "9b6c942d69775939e7fba42a7fd50ccc14128777fbf0b519582125344036d9d2"
     ),
 }
 RECEIPT_KEYS = set(CONTRACT) | {
@@ -233,7 +240,7 @@ def verify_receipt(path: Path, expected_rom: bytes, palette: Path = DEFAULT_PALE
             name = "release_lock_chain"
         elif key in ("native_stage_records", "soft_reset_cold_init", "transition_palette_blanking",
                     "menu_open_map_hold", "death_fade_white", "menu_frame_reinstall",
-                    "stage1_bronze_spike"):
+                    "stage1_bronze_spike", "arena_select_latch"):
             name = key
         else:
             name = key if key.startswith("experimental_") else "experimental_" + key

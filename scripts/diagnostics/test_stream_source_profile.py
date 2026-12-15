@@ -33,11 +33,11 @@ class StreamSourceProfileTests(unittest.TestCase):
                 self.assertEqual(error.exception.code, 2)
 
     def test_profile_and_contract_pins(self):
-        self.assertEqual(profile.PROFILE["name"], "stream-release-lock-original-source-v10")
+        self.assertEqual(profile.PROFILE["name"], "stream-release-lock-original-source-v11")
         self.assertTrue(profile.PROFILE["expanded_ted"])
         self.assertEqual(builder.CONTRACT["candidate_sha256"],
-                         "db348784914e4470db2878724c41073cd0fe564602e6788598706a3315fdd8af")
-        self.assertEqual(builder.CONTRACT['construction_order'][-17:], [
+                         "9b6c942d69775939e7fba42a7fd50ccc14128777fbf0b519582125344036d9d2")
+        self.assertEqual(builder.CONTRACT['construction_order'][-18:], [
             'clean-stage-headers', 'score-oam-publish', 'score-attribute-clear',
             'enemy-projectile-palette', 'boss-prelude-rearm',
             'later-lowhealth-dispatch', 'later-lowhealth-timer-yield',
@@ -45,17 +45,18 @@ class StreamSourceProfileTests(unittest.TestCase):
             'title-glyph-retry-window', 'native-stage-records',
             'soft-reset-cold-init', 'transition-palette-blanking',
             'menu-open-map-hold', 'death-fade-white', 'menu-frame-reinstall',
-            'stage1-bronze-spike'])
+            'stage1-bronze-spike', 'arena-select-latch'])
         for flag in ('clean_stage_headers', 'score_card_cleanup',
                      'separate_enemy_projectiles', 'boss_prelude_rearm',
                      'later_lowhealth_timer', 'later_lowhealth_camera',
                      'title_glyph_retry_window', 'native_stage_records',
                      'soft_reset_cold_init', 'transition_palette_blanking',
                      'menu_open_map_hold', 'death_fade_white',
-                     'menu_frame_reinstall', 'stage1_bronze_spike'):
+                     'menu_frame_reinstall', 'stage1_bronze_spike',
+                     'arena_select_latch'):
             self.assertIs(builder.FLAGS[flag], True)
         self.assertTrue(builder.CONTRACT["chain_flags"]["release_lock"])
-        self.assertEqual(builder.CONTRACT["deferred_issues"], [34])
+        self.assertEqual(builder.CONTRACT["deferred_issues"], [])
         self.assertNotIn("select-buffer", builder.CONTRACT["construction_order"])
         self.assertEqual(builder.CONTRACT["source_parent_sha256"][:8], "c693eafb")
         self.assertFalse(builder.CONTRACT["chain_flags"]["experimental_late_return_fade"])
