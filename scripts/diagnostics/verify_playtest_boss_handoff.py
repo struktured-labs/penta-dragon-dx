@@ -112,6 +112,9 @@ def broken_control(rom):
             # #91 cave-bonus attribute LUT order; rearm-only reversal of that child.
             lowhealth_candidate_lineage.CAVE_LUT_SHA:
                 "1513fc5756b7358983631de80c69f02cf4e1a7c05bc1177cddf777d6a63ea86a",
+            # #94 menu-font-map-guard; rearm-only reversal of that child.
+            lowhealth_candidate_lineage.MENU_FONT_SHA:
+                "e197f447170a2c98c64cc1866a353caa20281b4184581cf5f4057f329b77f273",
         }[hashlib.sha256(rom).hexdigest()]
     # The experimental descendant's control retains all low-health changes:
     # revert only prelude rearm. It is not a historical played parent.

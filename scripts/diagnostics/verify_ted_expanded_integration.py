@@ -318,7 +318,10 @@ def main() -> int:
         )
         import build_stage1_bronze_spike_v10 as bronze
         import build_cave_bonus_attribute_lut as cave_lut
+        import build_menu_font_map_guard as font_guard
         tip = rom
+        if hashlib.sha256(tip).hexdigest() == font_guard.CANDIDATE:
+            tip = font_guard.reconstruct_parent(tip)
         if hashlib.sha256(tip).hexdigest() == cave_lut.CANDIDATE:
             tip = cave_lut.reconstruct_parent(tip)
         import build_arena_select_latch as arena_latch
