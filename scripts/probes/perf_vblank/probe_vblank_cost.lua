@@ -4,7 +4,7 @@ local OUT = os.getenv("VB_OUT") or "tmp/vb.tsv"
 local FRAMES = tonumber(os.getenv("VB_FRAMES") or "9000")
 local MODE = os.getenv("VB_INPUT") or "none"
 local f = assert(io.open(OUT, "w"))
-f:write("frame\tscene\thash\tvb_calls\tvb_total\tvb_oam\thram_da_eb_ea_91_e4\n")
+f:write("frame\tscene\thash\tvb_calls\tvb_total\tvb_oam\thram_da_eb_ea_91_e4\tdd09_f4\n")
 local frame = 0
 local vb_start, oam_start = nil, nil
 local vb_calls, vb_total, vb_oam = 0, 0, 0
@@ -48,8 +48,9 @@ callbacks:add("frame", function()
   local svbk = emu:read8(0xFF70)
   emu:write8(0xFF70, 1)
   local scene = emu:read8(0xD880)
+  local dd09 = emu:read8(0xDD09)
   emu:write8(0xFF70, svbk)
-  f:write(string.format("%d\t%02x\t%08x\t%d\t%d\t%d\t%02x%02x%02x%02x%02x\n", frame, scene, hash_screen(), vb_calls, vb_total, vb_oam, emu:read8(0xFFDA), emu:read8(0xFFEB), emu:read8(0xFFEA), emu:read8(0xFF91), emu:read8(0xFFE4)))
+  f:write(string.format("%d\t%02x\t%08x\t%d\t%d\t%d\t%02x%02x%02x%02x%02x\t%02x%02x\n", frame, scene, hash_screen(), vb_calls, vb_total, vb_oam, emu:read8(0xFFDA), emu:read8(0xFFEB), emu:read8(0xFFEA), emu:read8(0xFF91), emu:read8(0xFFE4), dd09, emu:read8(0xFFF4)))
   vb_calls, vb_total, vb_oam = 0, 0, 0
   if frame >= FRAMES then
     f:close()
