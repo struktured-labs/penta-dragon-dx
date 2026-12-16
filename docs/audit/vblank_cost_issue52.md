@@ -312,3 +312,16 @@ helper's LY read), with the C4 request bits and DD09. Main 83b68f34, idle 9000f:
   - EN is built with scripts/build_english_variant.py (--original EN ROM, --dx,
     --ips HTI penta.ips, --output). The HTI IPS is not on the box (only
     penta_dragon_dx.ips was found), so EN identity also needs the HTI inputs located.
+
+
+## Coverage v5 (cov5, 2026-12-16 ~01:36 ET)
+Probe: `probe_bank13_cov4.lua`. It sets bank-13 exec breakpoints plus **unsegmented** read watchpoints on 444 bytes across the candidate zero spans. Runs: idle 9000f and game 6000f on base46 (83b68f34). Both runs gave the identical touched set.
+- **Never touched in any bank, by exec or read (proven free in these runs):** 0D:6D4E–6D4F (2), 6FFC–6FFF (4), 7470–7473 (4), **74FC–750B (16)**.
+- **Touched:** 6D50–6D5B, 7000–7013, 7027–7033, 70E0–70FF, 76A8–76AD, 76BA–76C0, 7720–7722, 78FF–791F, 79BB–7A00.
+  - The read watch is unsegmented, so a hit can come from whatever ROM bank is mapped at $4000–7FFF. These spans are therefore NOT proven used, only not proven free. 76A8–76C0 (the #49 "dead pad") is in this group.
+  - To resolve it, a v6 probe needs a bank-aware read filter: check the MBC bank shadow inside the callback.
+- **Consequence for patch_vblank_gate_hl.py:** only 74FC–750B can hold a block.
+  - It fits the 15-byte fast block exactly (74FC–750A).
+  - No proven 12-byte span is left for the relocated helper.
+  - The A1/CD rewrite of 76A8–76C0 also depends on that pad being free, and that is still unproven.
+  - No gated ROM was run: an unproven span is not acceptable under the identity rule.
