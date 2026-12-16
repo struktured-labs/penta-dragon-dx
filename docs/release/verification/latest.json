@@ -1,9 +1,9 @@
 {
   "schema": "penta-dragon-dx-deterministic-suite-v1",
   "status": "passed",
-  "generated_at": "2026-12-16T03:03:39.035907+00:00",
-  "git_head_at_run": "0fa0d631898131f2461f8fdc6704fef09e074fc9",
-  "source_fingerprint": "253c3bf62adde3684109efcd7fb7f0d08655bdc3624965e52661cba37ae8c0c6",
+  "generated_at": "2026-12-16T08:01:18.164158+00:00",
+  "git_head_at_run": "cc4bd0949cc0a0a7434a22c8cb489f274586ef2b",
+  "source_fingerprint": "a2160ba694a239eec12bf8a20df2a731178d660ed0645ccb18f79df51094b705",
   "source_inputs": [
     {
       "path": ".claude/settings.json",
@@ -157,8 +157,8 @@
     },
     {
       "path": "scripts/build_stream_regression_candidate.py",
-      "sha256": "9348f081f1e4bed27990bcd4ff2bb52ab99508e5ae7ce46739a8ca3226f0f916",
-      "size": 40494
+      "sha256": "10bdce57781bdb1d46c56d191f8443d5bd67b7ed3835f18f53bd69229d347f41",
+      "size": 41562
     },
     {
       "path": "scripts/build_ted_expanded_candidate.py",
@@ -334,6 +334,11 @@
       "path": "scripts/diagnostics/build_art_done_inline_r396.py",
       "sha256": "c2152cea4c7105fd45bdda0a62102db065bc1ce110dad74b8ea90d0c3e769496",
       "size": 1987
+    },
+    {
+      "path": "scripts/diagnostics/build_boss_card_blanking.py",
+      "sha256": "fbbaf97a94f1e0fda38beac8ae30c72dcf4bfd433f249b195e09211185a60c42",
+      "size": 9794
     },
     {
       "path": "scripts/diagnostics/build_boss_menu_black_trial.py",
@@ -2057,8 +2062,8 @@
     },
     {
       "path": "scripts/diagnostics/build_stream_source_candidate.py",
-      "sha256": "35e06ae56732477c43f8af4f09b72bc93a6148727547cb13f52c684aa3c26af2",
-      "size": 15398
+      "sha256": "103e215e0b0ae841ded78ea04400e6855e2b3e5644c03cc0e42d3b89989e0bf0",
+      "size": 15474
     },
     {
       "path": "scripts/diagnostics/build_tail_coordinate_wait_r433.py",
@@ -2697,8 +2702,8 @@
     },
     {
       "path": "scripts/diagnostics/lowhealth_candidate_lineage.py",
-      "sha256": "9c4e7e06ba844763b39ed70510f8809e9ad2ee1b0a2b3f99bac9c3ba417fd444",
-      "size": 21536
+      "sha256": "e06078311fb136990836f8fb2869ce6c08c5096eb47032fc5cd4af95210a984f",
+      "size": 22803
     },
     {
       "path": "scripts/diagnostics/make_cgb_test_rom.py",
@@ -3982,8 +3987,8 @@
     },
     {
       "path": "scripts/diagnostics/test_stream_source_profile.py",
-      "sha256": "f59d89afb006cba50cff11d09cc41aa6a20006b3e8bfe1ccb356d1aaa454b640",
-      "size": 4969
+      "sha256": "75954e76c28dd45dc7bcdde0e5a0fc5cd6abb3227ce59f716ae5cc3f11cb8f01",
+      "size": 5013
     },
     {
       "path": "scripts/diagnostics/test_verify_cold_boot_stage1_palettes.py",
@@ -4322,8 +4327,8 @@
     },
     {
       "path": "scripts/diagnostics/verify_playtest_boss_handoff.py",
-      "sha256": "eb82dd12296943b410c71ba47a4088d5c2cca6eff21ff3c8525c9229ec087671",
-      "size": 13864
+      "sha256": "1148ff08a1fce62417529adb286da64dbd064e2c3058811ff9da1c33af7c5a6b",
+      "size": 14076
     },
     {
       "path": "scripts/diagnostics/verify_playtest_header_regression.py",
@@ -4747,8 +4752,8 @@
     },
     {
       "path": "scripts/diagnostics/verify_ted_expanded_integration.py",
-      "sha256": "c846e5fef819f08eb01011453aa1279d265d80951fa81a4a834bc689a700c838",
-      "size": 24363
+      "sha256": "602bb69838dcaa8fcfa488b7e0345505da5b75c62089492d218c4359d291b44e",
+      "size": 24535
     },
     {
       "path": "scripts/diagnostics/verify_ted_incremental_cell_contract.py",
@@ -5165,177 +5170,177 @@
   },
   "candidate": {
     "size": 1048576,
-    "md5": "e844ecfae84e872f1c5d03cb0c96c160",
-    "sha256": "83b68f3443eb1db127aeb41f2820d50143cb1dbcd50045069791c5507d6c328c"
+    "md5": "5df00873481e969380d484ffd2b3738e",
+    "sha256": "5adaabb485ef21c7e6a95d7db06d156712189af4453ee5ae6ce78adcee783870"
   },
   "deterministic_build": {
     "passes": 2,
     "byte_identical": true,
-    "build_a_sha256": "83b68f3443eb1db127aeb41f2820d50143cb1dbcd50045069791c5507d6c328c",
-    "build_b_sha256": "83b68f3443eb1db127aeb41f2820d50143cb1dbcd50045069791c5507d6c328c"
+    "build_a_sha256": "5adaabb485ef21c7e6a95d7db06d156712189af4453ee5ae6ce78adcee783870",
+    "build_b_sha256": "5adaabb485ef21c7e6a95d7db06d156712189af4453ee5ae6ce78adcee783870"
   },
   "matrix": {
     "status": "emulator-pass",
     "scope": "full",
     "gate_count": 100,
     "failures": 0,
-    "manifest_sha256": "b9b1a93b2778feb880c29d13957fb33b23dd652d2e95d40d82af9df4073c7b26",
+    "manifest_sha256": "8f5e68f9f5bd3ddadec4e75bc79abbff1ae56464742e67588ebbc41aec5eb1d4",
     "results": [
       {
         "name": "emulator_singleflight_guard",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 0.264
+        "duration_seconds": 0.315
       },
       {
         "name": "stage1_visual_contract_controls",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 0.264
+        "duration_seconds": 0.465
       },
       {
         "name": "release_matrix_resume_contract",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 0.032
+        "duration_seconds": 0.065
       },
       {
         "name": "playtest_header_data_and_timing",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 45.575
+        "duration_seconds": 47.463
       },
       {
         "name": "playtest_secret_boss_handoff",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 33.83
+        "duration_seconds": 43.888
       },
       {
         "name": "native_stage_records",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 42.314
+        "duration_seconds": 47.736
       },
       {
         "name": "title_footer_integration",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 0.416
+        "duration_seconds": 0.516
       },
       {
         "name": "title_animation_frames",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 1.067
+        "duration_seconds": 1.167
       },
       {
         "name": "flash_attribution",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 0.315
+        "duration_seconds": 0.42
       },
       {
         "name": "title_color",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 15.037
+        "duration_seconds": 15.436
       },
       {
         "name": "title_showcase",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 2.771
+        "duration_seconds": 3.423
       },
       {
         "name": "title_visual_receipts",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 5.624
+        "duration_seconds": 6.267
       },
       {
         "name": "title_cursor",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 1.767
+        "duration_seconds": 1.919
       },
       {
         "name": "stage_intro_timing",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 3.12
+        "duration_seconds": 4.222
       },
       {
         "name": "menu_hud_and_combo",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 4.938
+        "duration_seconds": 5.079
       },
       {
         "name": "menu_icon_palettes",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 5.848
+        "duration_seconds": 4.026
       },
       {
         "name": "menu_window_publish_order",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 2.369
+        "duration_seconds": 2.419
       },
       {
         "name": "stage1_captured_menu_stationary",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 7.188
+        "duration_seconds": 7.482
       },
       {
         "name": "stale_gameplay_window",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 1.717
+        "duration_seconds": 1.719
       },
       {
         "name": "stage_card_stability",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 21.502
+        "duration_seconds": 22.053
       },
       {
         "name": "game_start_routes",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 114.142
+        "duration_seconds": 114.61
       },
       {
         "name": "game_start_after_attract",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 5.223
+        "duration_seconds": 6.125
       },
       {
         "name": "opening_to_stage1_integrity",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 12.086
+        "duration_seconds": 12.845
       },
       {
         "name": "gameplay_speed_parity",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 169.66
+        "duration_seconds": 174.223
       },
       {
         "name": "gameplay_movement_stress",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 369.667
+        "duration_seconds": 377.215
       },
       {
         "name": "gameplay_bg_palettes",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 18.642
+        "duration_seconds": 18.644
       },
       {
         "name": "pickup_class_palettes",
@@ -5347,31 +5352,31 @@
         "name": "attract_pickup_palettes",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 7.527
+        "duration_seconds": 8.077
       },
       {
         "name": "stage1_current_hazard_state",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 3.77
+        "duration_seconds": 4.123
       },
       {
         "name": "stage1_current_hazard_menu",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 117.787
+        "duration_seconds": 122.146
       },
       {
         "name": "stage1_current_hazard_mutations",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 14.237
+        "duration_seconds": 15.246
       },
       {
         "name": "stage1_exact_destination_mutation",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 25.309
+        "duration_seconds": 27.757
       },
       {
         "name": "stage1_current_pickup_state",
@@ -5383,385 +5388,385 @@
         "name": "stage1_current_pickup_host_palettes",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 28.374
+        "duration_seconds": 29.226
       },
       {
         "name": "pickup_live_retry_contract",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 0.164
+        "duration_seconds": 0.165
       },
       {
         "name": "pickup_live_palettes",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 25.359
+        "duration_seconds": 26.879
       },
       {
         "name": "stage1_pickup_art",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 1.869
+        "duration_seconds": 2.019
       },
       {
         "name": "bonus_stage_live",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 1.567
+        "duration_seconds": 1.668
       },
       {
         "name": "stage1_no_color_bleed",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 48.597
+        "duration_seconds": 49.592
       },
       {
         "name": "stage1_tilemap_integrity",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 23.401
+        "duration_seconds": 23.203
       },
       {
         "name": "stage1_north_route_integrity",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 10.839
+        "duration_seconds": 9.896
       },
       {
         "name": "gameplay_obj_palettes",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 20.102
+        "duration_seconds": 20.22
       },
       {
         "name": "frame_flicker",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 66.413
+        "duration_seconds": 73.689
       },
       {
         "name": "low_health_flicker",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 17.041
+        "duration_seconds": 19.421
       },
       {
         "name": "low_health_scene0b_publication",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 17.041
+        "duration_seconds": 19.898
       },
       {
         "name": "pocket_stage1_visual_incident",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 0.966
+        "duration_seconds": 1.016
       },
       {
         "name": "miniboss_color",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 8.328
+        "duration_seconds": 8.429
       },
       {
         "name": "stage1_miniboss_continue_palette",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 6.124
+        "duration_seconds": 6.676
       },
       {
         "name": "sara_overhang_priority",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 3.521
+        "duration_seconds": 3.977
       },
       {
         "name": "later_stage_integrity",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 1.572
+        "duration_seconds": 1.687
       },
       {
         "name": "later_stage_soak",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 57.46
+        "duration_seconds": 64.927
       },
       {
         "name": "stage2_stream_soak",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 10.535
+        "duration_seconds": 10.682
       },
       {
         "name": "stage_side_by_side_all7",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 42.203
+        "duration_seconds": 43.485
       },
       {
         "name": "boss_atomic_attr_contract",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 15.689
+        "duration_seconds": 16.19
       },
       {
         "name": "ted_expanded_integration",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 13.034
+        "duration_seconds": 13.936
       },
       {
         "name": "boss_arenas",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 36.601
+        "duration_seconds": 38.055
       },
       {
         "name": "ted_entry",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 4.074
+        "duration_seconds": 4.326
       },
       {
         "name": "ted_og_entry",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 3.281
+        "duration_seconds": 3.372
       },
       {
         "name": "ted_cadence",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 13.788
+        "duration_seconds": 14.647
       },
       {
         "name": "boss_geometry_all9",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 17.347
+        "duration_seconds": 17.246
       },
       {
         "name": "ted_determinism",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 14.89
+        "duration_seconds": 14.887
       },
       {
         "name": "ted_release_readiness_receipt",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 0.065
+        "duration_seconds": 0.033
       },
       {
         "name": "ted_candidate_delta",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 0.033
+        "duration_seconds": 0.032
       },
       {
         "name": "ted_release_readiness",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 0.065
+        "duration_seconds": 0.032
       },
       {
         "name": "boss_semantic_cadence",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 22.04
+        "duration_seconds": 20.856
       },
       {
         "name": "boss_og_states",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 16.348
+        "duration_seconds": 15.203
       },
       {
         "name": "boss_og_material_gallery_all9",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 37.505
+        "duration_seconds": 38.029
       },
       {
         "name": "boss_og_silhouette_gallery",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 0.164
+        "duration_seconds": 0.115
       },
       {
         "name": "boss_speed_parity",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 74.313
+        "duration_seconds": 77.326
       },
       {
         "name": "boss_trajectory_pairing_null",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 8.059
+        "duration_seconds": 7.929
       },
       {
         "name": "boss_trajectory_pairing",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 85.632
+        "duration_seconds": 87.789
       },
       {
         "name": "boss_publication_cadence",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 76.829
+        "duration_seconds": 73.401
       },
       {
         "name": "current_stage_control_states",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 9.885
+        "duration_seconds": 9.389
       },
       {
         "name": "crystal_dragon_ghost",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 7.031
+        "duration_seconds": 6.626
       },
       {
         "name": "boss_material_gallery_all9",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 39.152
+        "duration_seconds": 38.728
       },
       {
         "name": "boss_silhouette_gallery",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 0.165
+        "duration_seconds": 0.214
       },
       {
         "name": "boss_material_side_by_side",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 0.215
+        "duration_seconds": 0.164
       },
       {
         "name": "death_gameover",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 40.16
+        "duration_seconds": 36.19
       },
       {
         "name": "sara_walking_pose_atomicity",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 7.978
+        "duration_seconds": 7.477
       },
       {
         "name": "sara_firing_pose_atomicity",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 8.029
+        "duration_seconds": 7.427
       },
       {
         "name": "gameover_restart",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 4.972
+        "duration_seconds": 4.522
       },
       {
         "name": "gameover_spike_restart",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 5.377
+        "duration_seconds": 4.773
       },
       {
         "name": "gameover_saved_spike_restart",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 4.923
+        "duration_seconds": 4.772
       },
       {
         "name": "title_idle_reel",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 5.429
+        "duration_seconds": 4.873
       },
       {
         "name": "spotlight_full_roster",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 43.557
+        "duration_seconds": 35.92
       },
       {
         "name": "opening_cutscene",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 3.972
+        "duration_seconds": 3.821
       },
       {
         "name": "final_cutscene_mgba",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 9.38
+        "duration_seconds": 8.879
       },
       {
         "name": "pre_final_inventory",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 5.325
+        "duration_seconds": 5.223
       },
       {
         "name": "ending_inventory_a",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 8.68
+        "duration_seconds": 8.427
       },
       {
         "name": "ending_inventory_b",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 9.136
+        "duration_seconds": 8.327
       },
       {
         "name": "ending_discriminators",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 0.114
+        "duration_seconds": 0.064
       },
       {
         "name": "scroll_stability",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 47.442
+        "duration_seconds": 47.234
       },
       {
         "name": "phantom_sound",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 45.238
+        "duration_seconds": 45.183
       },
       {
         "name": "live_palette_deck",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 101.698
+        "duration_seconds": 93.517
       },
       {
         "name": "story_attr_production",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 16.401
+        "duration_seconds": 16.602
       },
       {
         "name": "palette_build_roundtrip",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 3.671
+        "duration_seconds": 3.721
       },
       {
         "name": "candidate_ips_roundtrip",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 0.165
+        "duration_seconds": 0.164
       },
       {
         "name": "mister_reservation_guard",
@@ -5773,16 +5778,16 @@
         "name": "select_roomchange_menu",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 5.878
+        "duration_seconds": 4.872
       },
       {
         "name": "ted_select_menu",
         "status": "passed",
         "returncode": 0,
-        "duration_seconds": 3.572
+        "duration_seconds": 3.521
       }
     ],
-    "manifest_path": "/home/struktured/projects/pdx-wt-issue94/tmp/suite-i94/matrix/manifest.json"
+    "manifest_path": "/home/struktured/projects/pdx-wt-issue97/tmp/suite-i97/matrix/manifest.json"
   },
   "release_ledger": {
     "schema": "penta-release-ledger-v1",
@@ -6178,35 +6183,35 @@
     "evidence": {
       "title_attract": {
         "path": "artifacts/title-idle-reel.summary.json",
-        "sha256": "10a04a98e18d6f2c8a1bc6c65ae428e36a514e799b5d4e8eb0bc42365194c789"
+        "sha256": "ccec681ade965b69df3d31b55df7928f289150cf5e121244409c45538686b0a1"
       },
       "gameplay_speed": {
         "path": "artifacts/gameplay-speed/manifest.json",
-        "sha256": "972f654249185e5222441cb8e2fc3565eb02a11c15b679081cdd1140608c23bf"
+        "sha256": "6e291925716a24494b98d9c63ea96de4193767fb4004358e549d915a6241125d"
       },
       "gameplay_movement_stress": {
         "path": "artifacts/gameplay-movement-stress/receipt.json",
-        "sha256": "15152a0bb24d42c677c9ba00836ec5ee091bd582d3426cd6011f0a6294f88bef"
+        "sha256": "e3a56ec3b1ece1c3f89bdb58e128f2097bb076af0644b5ce31ec48a63705d7eb"
       },
       "boss_speed": {
         "path": "artifacts/boss-speed-parity.json",
-        "sha256": "1018d126b635d6ec09cbc2ccf7c96617eda2d37ebe61692d4a582a0b087d608f"
+        "sha256": "f2c83972896dc1ba0f65f1a1cabbdc9b869e7d48df39d50ef7b77b0e5b1d9ff7"
       },
       "boss_publication": {
         "path": "artifacts/boss-publication-cadence.json",
-        "sha256": "3a1882fe0547f2d0f6c8736cd7ee32803c766e2fb3b3c41bdf858618f71b8bb8"
+        "sha256": "105f57ac985e5e3fa42202350069fd4209907cf4d2fbc501bcdf22a16b822e80"
       },
       "boss_trajectory": {
         "path": "artifacts/boss-trajectory-pairing.json",
-        "sha256": "cc38d5141a7d7d7764c299c93e36889122d3b465956b5471027dfc1bc17d5d89"
+        "sha256": "98338fd9ce9d92689973c24f8c97fba6bb87f38aabd95364f255664166839145"
       },
       "boss_trajectory_null": {
         "path": "artifacts/boss-trajectory-pairing-null.json",
-        "sha256": "26e43209f7c8395c9db37d48b230075bc65db2e2a7b18a6a0ad22e854b60c389"
+        "sha256": "b65f7af739240870fa9052b4cdad4a57b22b77a2d170d53482c19ef24fd47be2"
       },
       "ted_readiness": {
         "path": "artifacts/ted-release-readiness/report.json",
-        "sha256": "5fdf2fe2a3b3fb57b7729b628a26302e7660db5ad46579869c575afb835118a3"
+        "sha256": "3f5b237df6b8b07adc6d5d2292f1115aa7036d3684115ffa8a2bfe8036f2b550"
       }
     },
     "profile": "stream-release-lock-original-source-v11",
@@ -6476,20 +6481,20 @@
       },
       "evidence": "gameplay_movement_stress"
     },
-    "ledger_sha256": "08fc581a14a99be5949e8f2148319de411c1b7a8a8b1b38f09af1f5a60f3695f"
+    "ledger_sha256": "85463392ac051cc6cbbd64dbb0d461e5719bddc8603bb4657b51e0f12aabf0cb"
   },
   "rom_committed": false,
   "hardware_status": "pending-reservation-backed-mister",
   "source_builds": [
     {
-      "receipt": "/home/struktured/projects/pdx-wt-issue94/tmp/suite-i94/build/source-a/build-receipt.json",
-      "receipt_sha256": "41fc654c21e895b31e15b362d2ef7ac6e004b0898d866840fe02b3e50ae16721",
-      "source_fingerprint": "253c3bf62adde3684109efcd7fb7f0d08655bdc3624965e52661cba37ae8c0c6"
+      "receipt": "/home/struktured/projects/pdx-wt-issue97/tmp/suite-i97/build/source-a/build-receipt.json",
+      "receipt_sha256": "7ed43571a2f6f7df31deae292f22f168333881151c1f1b84730f1922b9e7c707",
+      "source_fingerprint": "a2160ba694a239eec12bf8a20df2a731178d660ed0645ccb18f79df51094b705"
     },
     {
-      "receipt": "/home/struktured/projects/pdx-wt-issue94/tmp/suite-i94/build/source-b/build-receipt.json",
-      "receipt_sha256": "15d5edb781a6ac6ce43edb49d0c16d4129494f1833c1abf24ac8403a3224fe45",
-      "source_fingerprint": "253c3bf62adde3684109efcd7fb7f0d08655bdc3624965e52661cba37ae8c0c6"
+      "receipt": "/home/struktured/projects/pdx-wt-issue97/tmp/suite-i97/build/source-b/build-receipt.json",
+      "receipt_sha256": "8c20207d3ccda5f0ce95a3368d6999cb46061103f8d350a990e6c0805eecd9fd",
+      "source_fingerprint": "a2160ba694a239eec12bf8a20df2a731178d660ed0645ccb18f79df51094b705"
     }
   ]
 }

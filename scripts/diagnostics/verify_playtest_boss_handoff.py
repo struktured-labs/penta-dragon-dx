@@ -115,6 +115,9 @@ def broken_control(rom):
             # #94 menu-font-map-guard; rearm-only reversal of that child.
             lowhealth_candidate_lineage.MENU_FONT_SHA:
                 "e197f447170a2c98c64cc1866a353caa20281b4184581cf5f4057f329b77f273",
+            # #97 boss-card-blanking; rearm-only reversal of that child.
+            lowhealth_candidate_lineage.BOSS_CARD_SHA:
+                "98378692c79357c18d307e741f00b16734fba4537584e261d970de7d96ae8dd4",
         }[hashlib.sha256(rom).hexdigest()]
     # The experimental descendant's control retains all low-health changes:
     # revert only prelude rearm. It is not a historical played parent.
