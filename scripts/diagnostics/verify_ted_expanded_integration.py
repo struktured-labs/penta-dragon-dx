@@ -321,6 +321,9 @@ def main() -> int:
         tip = rom
         if hashlib.sha256(tip).hexdigest() == cave_lut.CANDIDATE:
             tip = cave_lut.reconstruct_parent(tip)
+        import build_arena_select_latch as arena_latch
+        if hashlib.sha256(tip).hexdigest() == arena_latch.CANDIDATE:
+            tip = arena_latch.reconstruct_parent(tip)
         if (
             not current_arena_spans_exact
             and hashlib.sha256(tip).hexdigest() == bronze.CANDIDATE

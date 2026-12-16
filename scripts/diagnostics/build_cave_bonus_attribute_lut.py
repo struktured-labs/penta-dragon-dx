@@ -25,9 +25,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# v10 stage1-bronze-spike tip (main cd4480d).
-PARENT = "db348784914e4470db2878724c41073cd0fe564602e6788598706a3315fdd8af"
-CANDIDATE: str | None = "62ee94946c7332115789520e2664703bfbf37b02913384a4836aa273e9d7b076"
+# #34 arena-select-latch tip (main 5c5161bd).
+PARENT = "9b6c942d69775939e7fba42a7fd50ccc14128777fbf0b519582125344036d9d2"
+CANDIDATE: str | None = "dae9f89dd531cc4df84f531e656e196f9902ca5f8dac2ded8055f943ec7bda02"
 
 # 15:4918 in the ROM file.
 SITE = 0x15 * 0x4000 + (0x4918 - 0x4000)
@@ -55,7 +55,7 @@ def update_checksums(rom: bytearray) -> None:
 
 def build(parent: bytes, original: bytes | None = None) -> bytes:
     if sha(parent) != PARENT:
-        raise ValueError("cave-bonus attribute LUT parent is not the exact v10 candidate")
+        raise ValueError("cave-bonus attribute LUT parent is not the exact arena-select-latch candidate")
     result = bytearray(parent)
     for offset, before_hex, after_hex in DELTA:
         before, after = bytes.fromhex(before_hex), bytes.fromhex(after_hex)
@@ -96,7 +96,7 @@ def changed_spans(_original: bytes | None = None) -> list[tuple[int, int]]:
 
 
 def reconstruct_parent(rom: bytes, original: bytes | None = None) -> bytes:
-    """Invert the #91 overlay to the exact v10 bronze-spike parent."""
+    """Invert the #91 overlay to the exact arena-select-latch parent."""
     if CANDIDATE is not None and sha(rom) != CANDIDATE:
         raise ValueError("not the exact cave-bonus attribute LUT candidate")
     parent = bytearray(rom)

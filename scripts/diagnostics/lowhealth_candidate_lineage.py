@@ -24,10 +24,13 @@ DEATH_FADE_SHA = '23aa5f44f604d120877169f7dfa32186c3b089afbbadae4618b5cd06e7cb7d
 MENU_FRAME_SHA = '01f8e0b22719a438c9c28f16c09c5bde8ae06f3f8561ffe0c88c08ba02b39d20'
 # Stage-1 weathered-bronze spike body on BG7 (build_stage1_bronze_spike_v10).
 BRONZE_SPIKE_SHA = 'db348784914e4470db2878724c41073cd0fe564602e6788598706a3315fdd8af'
+# #34 arena-scoped Select latch (build_arena_select_latch).
+ARENA_SELECT_SHA = '9b6c942d69775939e7fba42a7fd50ccc14128777fbf0b519582125344036d9d2'
 # #91 cave-bonus attribute LUT page kept in B (build_cave_bonus_attribute_lut).
-CAVE_LUT_SHA = '62ee94946c7332115789520e2664703bfbf37b02913384a4836aa273e9d7b076'
+CAVE_LUT_SHA = 'dae9f89dd531cc4df84f531e656e196f9902ca5f8dac2ded8055f943ec7bda02'
 TITLE_SHAS = {TITLE_CANDIDATE_SHA, TITLE_RETRY_SHA, NATIVE_RECORDS_SHA, SOFT_RESET_SHA,
-              TRANSITION_SHA, MENU_HOLD_SHA, DEATH_FADE_SHA, MENU_FRAME_SHA, BRONZE_SPIKE_SHA, CAVE_LUT_SHA}
+              TRANSITION_SHA, MENU_HOLD_SHA, DEATH_FADE_SHA, MENU_FRAME_SHA, BRONZE_SPIKE_SHA,
+              ARENA_SELECT_SHA, CAVE_LUT_SHA}
 COMPILER_HEX = (
     'f0fffe04c28d78f0b7d603fe06d28d783e01e070fa80d8fe0b2807'
     '3e03e070c38d783e03e070f0bafe012004afea7fd43e18e0e0'
@@ -60,6 +63,13 @@ def _original():
     from pathlib import Path
     return (Path(__file__).resolve().parents[2] / 'rom/Penta Dragon (J).gb').read_bytes()
 
+
+def arena_select_parent(rom):
+    """Invert only the final #34 arena-select-latch stage (exact rebuild)."""
+    if hashlib.sha256(rom).hexdigest() != ARENA_SELECT_SHA:
+        raise ValueError('not the exact arena-select-latch candidate')
+    import build_arena_select_latch as latch
+    return latch.reconstruct_parent(rom, _original())
 
 def cave_lut_parent(rom):
     """Invert only the final #91 cave-bonus attribute LUT stage (exact rebuild)."""
@@ -132,9 +142,11 @@ def native_records_intersects(start, end):
     import build_menu_open_map_hold as hold
     import build_death_fade_white as fade
     import build_menu_frame_reinstall as menu_frame
+    import build_arena_select_latch as latch
     spans = (records.changed_spans(_original()) + soft.changed_spans(_original())
              + blanking.changed_spans(_original()) + hold.changed_spans(_original())
-             + fade.changed_spans(_original()) + menu_frame.changed_spans(_original()))
+             + fade.changed_spans(_original()) + menu_frame.changed_spans(_original())
+             + [span for span in latch.changed_spans() if span != (0x014D, 0x0150)])
     # Approved #83 carve-out (2026-11-09): the 6-byte 14:7F1D LY-window change
     # is owned by transition-palette-blanking and is reverted by
     # reconstruct_parent / title_parent before bank-20 components are
@@ -159,6 +171,9 @@ def title_parent(rom):
     identity = hashlib.sha256(rom).hexdigest()
     if identity == CAVE_LUT_SHA:
         rom = cave_lut_parent(rom)
+        identity = hashlib.sha256(rom).hexdigest()
+    if identity == ARENA_SELECT_SHA:
+        rom = arena_select_parent(rom)
         identity = hashlib.sha256(rom).hexdigest()
     if identity == BRONZE_SPIKE_SHA:
         rom = bronze_spike_parent(rom)
@@ -210,7 +225,7 @@ def authenticated_parent(rom, *ranges):
                 raise ValueError('invalid component range')
             if start < 0x36e00 and 0x36da7 < end:
                 raise ValueError('component intersects title-read delta')
-            if (hashlib.sha256(rom).hexdigest() in (NATIVE_RECORDS_SHA, SOFT_RESET_SHA, TRANSITION_SHA, MENU_HOLD_SHA, DEATH_FADE_SHA, MENU_FRAME_SHA, BRONZE_SPIKE_SHA, CAVE_LUT_SHA)
+            if (hashlib.sha256(rom).hexdigest() in (NATIVE_RECORDS_SHA, SOFT_RESET_SHA, TRANSITION_SHA, MENU_HOLD_SHA, DEATH_FADE_SHA, MENU_FRAME_SHA, BRONZE_SPIKE_SHA, ARENA_SELECT_SHA, CAVE_LUT_SHA)
                     and native_records_intersects(start, end)):
                 raise ValueError('component intersects native stage-record delta')
         return authenticated_parent(title_parent(rom), *ranges)
@@ -247,30 +262,33 @@ def source_replay(rom):
         import build_title_glyph_read_window as glyph
         image = glyph.build(image)
     elif hashlib.sha256(rom).hexdigest() in (TITLE_RETRY_SHA, NATIVE_RECORDS_SHA, SOFT_RESET_SHA,
-                                             TRANSITION_SHA, MENU_HOLD_SHA, DEATH_FADE_SHA, MENU_FRAME_SHA, BRONZE_SPIKE_SHA, CAVE_LUT_SHA):
+                                             TRANSITION_SHA, MENU_HOLD_SHA, DEATH_FADE_SHA, MENU_FRAME_SHA, BRONZE_SPIKE_SHA, ARENA_SELECT_SHA, CAVE_LUT_SHA):
         import build_title_glyph_retry_window as glyph
         image = glyph.build(image)
-        if hashlib.sha256(rom).hexdigest() in (NATIVE_RECORDS_SHA, SOFT_RESET_SHA, TRANSITION_SHA, MENU_HOLD_SHA, DEATH_FADE_SHA, MENU_FRAME_SHA, BRONZE_SPIKE_SHA, CAVE_LUT_SHA):
+        if hashlib.sha256(rom).hexdigest() in (NATIVE_RECORDS_SHA, SOFT_RESET_SHA, TRANSITION_SHA, MENU_HOLD_SHA, DEATH_FADE_SHA, MENU_FRAME_SHA, BRONZE_SPIKE_SHA, ARENA_SELECT_SHA, CAVE_LUT_SHA):
             import build_native_stage_records as records
             image = records.build(image, _original())
-        if hashlib.sha256(rom).hexdigest() in (SOFT_RESET_SHA, TRANSITION_SHA, MENU_HOLD_SHA, DEATH_FADE_SHA, MENU_FRAME_SHA, BRONZE_SPIKE_SHA, CAVE_LUT_SHA):
+        if hashlib.sha256(rom).hexdigest() in (SOFT_RESET_SHA, TRANSITION_SHA, MENU_HOLD_SHA, DEATH_FADE_SHA, MENU_FRAME_SHA, BRONZE_SPIKE_SHA, ARENA_SELECT_SHA, CAVE_LUT_SHA):
             import build_soft_reset_cold_init as soft
             image = soft.build(image, _original())
-        if hashlib.sha256(rom).hexdigest() in (TRANSITION_SHA, MENU_HOLD_SHA, DEATH_FADE_SHA, MENU_FRAME_SHA, BRONZE_SPIKE_SHA, CAVE_LUT_SHA):
+        if hashlib.sha256(rom).hexdigest() in (TRANSITION_SHA, MENU_HOLD_SHA, DEATH_FADE_SHA, MENU_FRAME_SHA, BRONZE_SPIKE_SHA, ARENA_SELECT_SHA, CAVE_LUT_SHA):
             import build_transition_palette_blanking as blanking
             image = blanking.build(image, _original())
-        if hashlib.sha256(rom).hexdigest() in (MENU_HOLD_SHA, DEATH_FADE_SHA, MENU_FRAME_SHA, BRONZE_SPIKE_SHA, CAVE_LUT_SHA):
+        if hashlib.sha256(rom).hexdigest() in (MENU_HOLD_SHA, DEATH_FADE_SHA, MENU_FRAME_SHA, BRONZE_SPIKE_SHA, ARENA_SELECT_SHA, CAVE_LUT_SHA):
             import build_menu_open_map_hold as hold
             image = hold.build(image, _original())
-        if hashlib.sha256(rom).hexdigest() in (DEATH_FADE_SHA, MENU_FRAME_SHA, BRONZE_SPIKE_SHA, CAVE_LUT_SHA):
+        if hashlib.sha256(rom).hexdigest() in (DEATH_FADE_SHA, MENU_FRAME_SHA, BRONZE_SPIKE_SHA, ARENA_SELECT_SHA, CAVE_LUT_SHA):
             import build_death_fade_white as fade
             image = fade.build(image, _original())
-        if hashlib.sha256(rom).hexdigest() in (MENU_FRAME_SHA, BRONZE_SPIKE_SHA, CAVE_LUT_SHA):
+        if hashlib.sha256(rom).hexdigest() in (MENU_FRAME_SHA, BRONZE_SPIKE_SHA, ARENA_SELECT_SHA, CAVE_LUT_SHA):
             import build_menu_frame_reinstall as menu_frame
             image = menu_frame.build(image, _original())
-        if hashlib.sha256(rom).hexdigest() in (BRONZE_SPIKE_SHA, CAVE_LUT_SHA):
+        if hashlib.sha256(rom).hexdigest() in (BRONZE_SPIKE_SHA, ARENA_SELECT_SHA, CAVE_LUT_SHA):
             import build_stage1_bronze_spike_v10 as bronze
             image = bronze.build(image, _original())
+        if hashlib.sha256(rom).hexdigest() in (ARENA_SELECT_SHA, CAVE_LUT_SHA):
+            import build_arena_select_latch as latch
+            image = latch.build(image, _original())
         if hashlib.sha256(rom).hexdigest() == CAVE_LUT_SHA:
             import build_cave_bonus_attribute_lut as cave
             image = cave.build(image, _original())
@@ -286,7 +304,7 @@ def dispatcher_overlay(rom, offset, payload):
     if hashlib.sha256(rom).hexdigest() in TITLE_SHAS:
         if offset < 0x36e00 and 0x36da7 < offset + len(payload):
             raise ValueError('unowned title-read change in dispatcher component')
-        if (hashlib.sha256(rom).hexdigest() in (NATIVE_RECORDS_SHA, SOFT_RESET_SHA, TRANSITION_SHA, MENU_HOLD_SHA, DEATH_FADE_SHA, MENU_FRAME_SHA, BRONZE_SPIKE_SHA, CAVE_LUT_SHA)
+        if (hashlib.sha256(rom).hexdigest() in (NATIVE_RECORDS_SHA, SOFT_RESET_SHA, TRANSITION_SHA, MENU_HOLD_SHA, DEATH_FADE_SHA, MENU_FRAME_SHA, BRONZE_SPIKE_SHA, ARENA_SELECT_SHA, CAVE_LUT_SHA)
                 and native_records_intersects(offset, offset + len(payload))):
             raise ValueError('unowned native stage-record change in dispatcher component')
         return dispatcher_overlay(title_parent(rom), offset, payload)
@@ -316,13 +334,17 @@ def _transition_wait_reverted(rom):
     FFC4 clear is reverted the same way when the tip is menu-open-map-hold.
     """
     identity = hashlib.sha256(rom).hexdigest()
-    if identity not in (TRANSITION_SHA, MENU_HOLD_SHA, DEATH_FADE_SHA, MENU_FRAME_SHA, BRONZE_SPIKE_SHA, CAVE_LUT_SHA):
+    if identity not in (TRANSITION_SHA, MENU_HOLD_SHA, DEATH_FADE_SHA, MENU_FRAME_SHA, BRONZE_SPIKE_SHA, ARENA_SELECT_SHA, CAVE_LUT_SHA):
         return rom
     import build_transition_palette_blanking as blanking
     out = bytearray(rom)
     if identity == CAVE_LUT_SHA:
         import build_cave_bonus_attribute_lut as cave
         out = bytearray(cave.reconstruct_parent(bytes(out), _original()))
+        identity = hashlib.sha256(bytes(out)).hexdigest()
+    if identity == ARENA_SELECT_SHA:
+        import build_arena_select_latch as latch
+        out = bytearray(latch.reconstruct_parent(bytes(out), _original()))
         identity = hashlib.sha256(bytes(out)).hexdigest()
     if identity == BRONZE_SPIKE_SHA:
         import build_stage1_bronze_spike_v10 as bronze

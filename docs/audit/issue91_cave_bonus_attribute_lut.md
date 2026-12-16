@@ -29,8 +29,12 @@ cycle count (36), header checksums unchanged:
 
 Implemented as source stage cave-bonus-attribute-lut
 (scripts/diagnostics/build_cave_bonus_attribute_lut.py), stream profile v11.
-Candidate JP 62ee94946c7332115789520e2664703bfbf37b02913384a4836aa273e9d7b076,
-EN 8a8263e64b0ea937eee162defe0d78758fc7538e39de6eaccd868a2aa8ae37f0.
+On base cd4480d5 the candidate was JP 62ee9494...; after merging main 5c5161bd
+(#92, arena-select-latch) the cave stage follows arena-select-latch, giving
+candidate JP dae9f89dd531cc4df84f531e656e196f9902ca5f8dac2ded8055f943ec7bda02,
+EN 7a440b4332cb5fec4df43bd05ebc73ba01f85dac1612ba9a76e1c6b7daabc459. The merged
+JP and EN builds are pixel-identical to the earlier verified fix on the cave
+route (3929 bonus frames).
 
 ## Verification
 - Cave route, JP and EN: 9C00 attributes only the 4 normal cells from scene 0A
