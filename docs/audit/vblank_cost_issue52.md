@@ -183,3 +183,34 @@ What closes it is skipping work that repeats the previous frame:
   Attract identity still needs the same DD09 gate or an exact-cycle early-out.
 - Effort: about 2-4 focused sessions, plus a full suite and hardware playtest. This is
   Carmelo's call.
+
+
+## Gated P2 build attempt #2 (Dec 16, 2026, ~01:15 ET)
+- DE liveness: scripts/probes/perf_vblank/live2.py walks every path from 0D:6F1D,
+  0D:7703 and 19:6C80. It follows the 0061 bank switch into the target bank and
+  stops at the first write of B, D or E. It found no D/E read in any ROM code.
+  - The only D/E "reads" it reported are HRAM addresses (FFAE, FFEA) that the
+    walker mis-mapped into ROM. The real routine behind 6B48's CALL FFA0 sits in
+    HRAM and is not yet checked.
+  - B shows INC BC hits in bank-14 copy loops, so B is not clean. That rules out
+    fix 1 as written (holding the request in B).
+- patch_vblank_gate.py (DE gate + new 76EE body; paths A, B and C exact; path D
+  +8T only when the helper returns Z) assembles to 67 bytes and builds ROM 11883e90.
+  **It must not be used:**
+  - 0D:79BB..7A00 is not free. It is the zero span of a lookup table: 0D:7988.. is a
+    run of $02, then 70 bytes of $00, then $01 from 7A01. That is a tile/category
+    table, so the "free runs" found by zero-scanning bank 13 (6FFC, 70E0, 74FC,
+    78FF, 79BB) are probably table data too.
+  - Bank 0 has no free run of 60 bytes or more (neither 00 nor FF fill).
+- Because of that, no gated ROM was run and the slot was not used.
+- To build it for real:
+  1. Locate genuinely unreferenced bytes. Trace reads during a cold boot, attract,
+     and the scripted game with mGBA read watchpoints over bank 13, and take the
+     spans never read or executed. Or relocate a cold bank-13 routine that runs only
+     at stage entry behind the 00F0/0061 far-call trampoline, which frees its bytes.
+  2. Close path D's Z case:
+     - save and restore DE around a D-register hold, or
+     - prove that 19:6C80 cannot return Z for a $40 request inside the 7464 LY
+       window. LY is already 90..93 at 7464, and the helper re-reads LY about 150T
+       later, so Z needs LY to reach 94 within that window.
+  3. Then run the attract identity runs (JP+EN), the gameplay probe and the suite.
