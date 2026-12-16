@@ -325,3 +325,32 @@ Probe: `probe_bank13_cov4.lua`. It sets bank-13 exec breakpoints plus **unsegmen
   - No proven 12-byte span is left for the relocated helper.
   - The A1/CD rewrite of 76A8–76C0 also depends on that pad being free, and that is still unproven.
   - No gated ROM was run: an unproven span is not acceptable under the identity rule.
+
+
+## Bank-aware coverage and gated HL build (Dec 16, 2026, ~02:15 ET)
+- cov6 (`probe_bank13_cov6.lua`) widened the scan to every bank-13 zero run. Its read watchpoints still had no bank info, because in this mGBA build the callback argument is a userdata and the earlier code only read `.segment` from tables. cov6 did add bank-13 exec breakpoints. They showed 0D:6E60–6E6A is executed (NOP padding reached by fall-through after CALL 6B00), so that span is not free.
+- cov7 (`probe_bank13_cov7.lua`) reads `info.segment` from the userdata. That field is the mapped ROM bank for $4000–7FFF.
+  - Validation: bank-13 data reads show up as segment 13 (6D50–6D5B, 7000–70FF). Spans read only from other banks show only those banks: 5340/5890/58C0 from 14 and 7, 4CE4 from 3 and 4, and 79BB–7A00 (the table) from 14, 15 and 7. So the probe does not attribute another bank's reads to bank 13.
+  - Runs: cov7b-idle (attract, 9000f) and cov7-game (6000f) on base46 83b68f34.
+- **Proven free in bank 13** (no bank-13 exec, no segment-13 read, in both runs):
+  - 65D4–65DF (12)
+  - 74FC–750B (16)
+  - 74DC–74E4 (9)
+  - 7470–7473 (4)
+  - 6FFC–6FFF (4)
+  - 6D4E–6D4F (2)
+  - 55F3–55FB, 5D56–5D5D, 6140–6148, 6150–615A, 6180–6188, 6250–6258, 6268–626F, 6290–629A, 65A6–65AF
+  - **76A8–76AD and 76BA–76C0** (the #49 pad): the only reads came from segments 15 and 3, and there was no bank-13 exec. The pad is free.
+- **Used by bank 13:** 6D50–6D5B, 7000–7013, 7027–7033, 7039–7040, 704A–7053, 70E0–70FF (segment-13 reads), and 6E60–6E6A (executed).
+- **Build** with `patch_vblank_gate_hl.py --helper 65D4 --fast 74FC`:
+  - JP `a81d7d42e1f87df999078382dfac3ad780d76668742865c99e49d53e5cbb9bcd`
+  - EN `bef0e9bb85b7e92a858489e2be20afc1e9d2fa5f22a1bec05cda2d8d77135d79`
+  - The #34 sampler 0D:6F41–6F5A is unchanged.
+- **Attract identity, 9000 frames idle:**
+  - JP vs `idle-base46.tsv`: all 9000 frames identical on frame, scene, pixel hash, vb_calls, vb_total, vb_oam and HRAM.
+  - EN vs `idle-base46-EN.tsv`: the same, all 9000 identical.
+- **Gameplay probe, 6000 frames game mode, JP** vs `game-dd09.tsv` (base46; `game-base.tsv` is from Dec 13 and is not base46):
+  - Scene 02 non-OAM VBlank mean went from 5359.3 to 5149.7, a saving of **209.6 units/frame**.
+  - Title and intro scenes are unchanged.
+  - Pixel hashes first differ at frame 616, in gameplay. That is expected: the freed VBlank time lets the main loop advance differently. Attract is unaffected, as shown above.
+- **Not done yet:** the patch is a post-build ROM patch and is not yet a stage in the release chain (`build_stream_source_candidate.py`, whose contract pins 83b68f34). The deterministic suite builds from source, so it would test main, not this ROM. The suite, the PR and the merge wait until the stage is added.
