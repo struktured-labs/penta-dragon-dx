@@ -279,3 +279,36 @@ helper's LY read), with the C4 request bits and DD09. Main 83b68f34, idle 9000f:
    the 0061 far call into bank $30.
 2. Run the HL liveness check with live2.py on H/L.
 3. Build, then run the attract identity runs (JP+EN), the gameplay probe and the suite.
+
+
+## Round 4 (Dec 16, 2026, 01:07-01:40 ET)
+- **HL liveness: proven (static).** live3.py walks from 0D:7464 through every path,
+  including the 19:6C80 helper, the 6F1D chain and the 7703/742D/740F
+  continuations, following 0061 bank switches. No H/L read before a write.
+  - On the bank-0 side after 0824 returns, 086C's reads of HL all follow CALL 08E0,
+    which loads HL from FFB3/B4 or FFB5/B6.
+  - 06E2..0727 then reloads HL with $FFD5.
+  - So replacing FFD4 with DD09 in HL is invisible.
+- **Patcher:** patch_vblank_gate_hl.py implements the exact design:
+  - 06D5 rewritten as 21D4FF 34 2109DD.
+  - The 12-byte 76AE helper moved verbatim, and 769B retargeted to it.
+  - A1 + CD in 0D:76A8..76BD. CD is LD A,$19 / CALL $0847 / NOP / JP Z,$6F1D /
+    INC HL / DEC HL / NOP / JR $7703, which is exact for both helper outcomes.
+  - The new 21-byte 76EE body, plus a 15-byte F (fast path) block.
+  - It needs 27 bytes of proven-free space (--helper, --fast). A trial build at
+    0D:70E0/70EC produced 8b0d9522..., but that span is **not yet proven**, so the
+    trial was not run.
+- **Coverage:**
+  - The segment-qualified watchpoint form, emu:setWatchpoint(cb, addr, READ, 13),
+    makes this mGBA build exit immediately. That is why cov/cov2 failed.
+  - probe_bank13_cov3.lua uses unsegmented read watchpoints (conservative: a read
+    of that address in any bank counts) plus bank-13 exec breakpoints over
+    0D:6C00..77FF. It installs 6144 hooks with no errors and was still running at
+    wrap-up; output goes to tmp/i52/vb/cov3-idle.tsv.
+  - It covers candidates 70E0 (32 bytes, followed by code at 7100), 6FFC (24),
+    7027 (13) and the 76A8 pads.
+- **Not done this round:** the relocation, the gated ROM build, the JP/EN attract
+  identity runs, the gameplay probe, the suite and the PR.
+  - EN is built with scripts/build_english_variant.py (--original EN ROM, --dx,
+    --ips HTI penta.ips, --output). The HTI IPS is not on the box (only
+    penta_dragon_dx.ips was found), so EN identity also needs the HTI inputs located.
