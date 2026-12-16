@@ -99,6 +99,7 @@ FLAGS = {
     "menu_frame_reinstall": True,
     "stage1_bronze_spike": True,
     "arena_select_latch": True,
+    "cave_bonus_attribute_lut": True,
 }
 CONTRACT = {
     "schema": "penta-stream-release-lock-original-source-build-v11",
@@ -125,6 +126,7 @@ CONTRACT = {
         "soft-reset-cold-init", "transition-palette-blanking",
         "menu-open-map-hold", "death-fade-white", "menu-frame-reinstall",
         "stage1-bronze-spike", "arena-select-latch",
+        "cave-bonus-attribute-lut",
     ],
     "historical_evidence_consumed": False,
     "retained_candidate_roms_read": False,
@@ -133,7 +135,7 @@ CONTRACT = {
     "release_qualification": False,
     "deferred_issues": [],
     "candidate_sha256": (
-        "9b6c942d69775939e7fba42a7fd50ccc14128777fbf0b519582125344036d9d2"
+        "dae9f89dd531cc4df84f531e656e196f9902ca5f8dac2ded8055f943ec7bda02"
     ),
 }
 RECEIPT_KEYS = set(CONTRACT) | {
@@ -240,7 +242,8 @@ def verify_receipt(path: Path, expected_rom: bytes, palette: Path = DEFAULT_PALE
             name = "release_lock_chain"
         elif key in ("native_stage_records", "soft_reset_cold_init", "transition_palette_blanking",
                     "menu_open_map_hold", "death_fade_white", "menu_frame_reinstall",
-                    "stage1_bronze_spike", "arena_select_latch"):
+                    "stage1_bronze_spike", "arena_select_latch",
+                    "cave_bonus_attribute_lut"):
             name = key
         else:
             name = key if key.startswith("experimental_") else "experimental_" + key

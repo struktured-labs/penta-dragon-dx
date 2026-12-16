@@ -36,8 +36,8 @@ class StreamSourceProfileTests(unittest.TestCase):
         self.assertEqual(profile.PROFILE["name"], "stream-release-lock-original-source-v11")
         self.assertTrue(profile.PROFILE["expanded_ted"])
         self.assertEqual(builder.CONTRACT["candidate_sha256"],
-                         "9b6c942d69775939e7fba42a7fd50ccc14128777fbf0b519582125344036d9d2")
-        self.assertEqual(builder.CONTRACT['construction_order'][-18:], [
+                         "dae9f89dd531cc4df84f531e656e196f9902ca5f8dac2ded8055f943ec7bda02")
+        self.assertEqual(builder.CONTRACT['construction_order'][-19:], [
             'clean-stage-headers', 'score-oam-publish', 'score-attribute-clear',
             'enemy-projectile-palette', 'boss-prelude-rearm',
             'later-lowhealth-dispatch', 'later-lowhealth-timer-yield',
@@ -45,7 +45,7 @@ class StreamSourceProfileTests(unittest.TestCase):
             'title-glyph-retry-window', 'native-stage-records',
             'soft-reset-cold-init', 'transition-palette-blanking',
             'menu-open-map-hold', 'death-fade-white', 'menu-frame-reinstall',
-            'stage1-bronze-spike', 'arena-select-latch'])
+            'stage1-bronze-spike', 'arena-select-latch', 'cave-bonus-attribute-lut'])
         for flag in ('clean_stage_headers', 'score_card_cleanup',
                      'separate_enemy_projectiles', 'boss_prelude_rearm',
                      'later_lowhealth_timer', 'later_lowhealth_camera',
@@ -53,7 +53,7 @@ class StreamSourceProfileTests(unittest.TestCase):
                      'soft_reset_cold_init', 'transition_palette_blanking',
                      'menu_open_map_hold', 'death_fade_white',
                      'menu_frame_reinstall', 'stage1_bronze_spike',
-                     'arena_select_latch'):
+                     'arena_select_latch', 'cave_bonus_attribute_lut'):
             self.assertIs(builder.FLAGS[flag], True)
         self.assertTrue(builder.CONTRACT["chain_flags"]["release_lock"])
         self.assertEqual(builder.CONTRACT["deferred_issues"], [])

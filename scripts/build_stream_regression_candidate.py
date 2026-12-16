@@ -192,7 +192,8 @@ def build(output, presentation=False, arena_alias=False, arena_completion_safe=F
           native_stage_records=False, soft_reset_cold_init=False,
           transition_palette_blanking=False, menu_open_map_hold=False,
           death_fade_white=False, menu_frame_reinstall=False,
-          stage1_bronze_spike=False, arena_select_latch=False):
+          stage1_bronze_spike=False, arena_select_latch=False,
+          cave_bonus_attribute_lut=False):
     if menu_open_map_hold and not transition_palette_blanking:
         raise ValueError('menu-open map hold requires the transition-palette-blanking chain')
     if death_fade_white and not menu_open_map_hold:
@@ -203,6 +204,8 @@ def build(output, presentation=False, arena_alias=False, arena_completion_safe=F
         raise ValueError('stage1 bronze spike requires the menu-frame-reinstall chain')
     if arena_select_latch and not stage1_bronze_spike:
         raise ValueError('arena select latch requires the stage1-bronze-spike chain')
+    if cave_bonus_attribute_lut and not arena_select_latch:
+        raise ValueError('cave-bonus attribute LUT fix requires the arena-select-latch chain')
     if transition_palette_blanking and not soft_reset_cold_init:
         raise ValueError('transition palette blanking requires the soft-reset cold-init chain')
     if soft_reset_cold_init and not native_stage_records:
@@ -455,6 +458,15 @@ def build(output, presentation=False, arena_alias=False, arena_completion_safe=F
                             builder=str(Path(select_latch.__file__).resolve()),
                             builder_sha256=digest(Path(select_latch.__file__).read_bytes())))
         parent = result
+    if cave_bonus_attribute_lut:
+        # #91: keep B=$C6 (cave LUT page) when 15:4900 returns into the D400 translator.
+        import build_cave_bonus_attribute_lut as cave_lut
+        result = cave_lut.build(parent, stock)
+        records.append(dict(name='cave-bonus-attribute-lut', parent_sha256=digest(parent),
+                            candidate_sha256=digest(result),
+                            builder=str(Path(cave_lut.__file__).resolve()),
+                            builder_sha256=digest(Path(cave_lut.__file__).read_bytes())))
+        parent = result
     if source.read_bytes() != source_bytes:
         raise ValueError('palette source changed during construction')
     (output / 'candidate.gb').write_bytes(parent)
@@ -497,6 +509,7 @@ def build(output, presentation=False, arena_alias=False, arena_completion_safe=F
     receipt['menu_frame_reinstall'] = menu_frame_reinstall
     receipt['stage1_bronze_spike'] = stage1_bronze_spike
     receipt['arena_select_latch'] = arena_select_latch
+    receipt['cave_bonus_attribute_lut'] = cave_bonus_attribute_lut
     if release_lock:
         # #34 is closed by the arena-select-latch stage (the old select buffer stays out).
         receipt['deferred_issues'] = [] if arena_select_latch else [34]
@@ -574,6 +587,8 @@ if __name__ == '__main__':
                         help='requires --menu-frame-reinstall; Stage-1 spike body/connectors/caps use the weathered-bronze BG7 row')
     parser.add_argument('--arena-select-latch', action='store_true',
                         help='requires --stage1-bronze-spike; boss-arena VBlank Select-edge latch delivered at the gameplay poll (#34)')
+    parser.add_argument('--cave-bonus-attribute-lut', action='store_true',
+                        help='requires --stage1-bronze-spike; keep the cave attribute LUT page in B on the first D400 translator call (#91)')
     args = parser.parse_args()
     print(json.dumps(build(args.output, presentation=args.presentation, arena_alias=args.arena_alias,
                            arena_completion_safe=args.arena_completion_safe,
@@ -596,4 +611,5 @@ if __name__ == '__main__':
                            death_fade_white=args.death_fade_white,
                            menu_frame_reinstall=args.menu_frame_reinstall,
                            stage1_bronze_spike=args.stage1_bronze_spike,
-                           arena_select_latch=args.arena_select_latch), indent=2))
+                           arena_select_latch=args.arena_select_latch,
+                           cave_bonus_attribute_lut=args.cave_bonus_attribute_lut), indent=2))
