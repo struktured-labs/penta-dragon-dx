@@ -123,3 +123,63 @@ split dispatch:
 
 Status: flag confirmed and design costed. Not built yet (byte layout of the split fast
 copy is still open). No ROM change.
+
+
+## Gated-build attempt (Dec 16, 2026, 00:43 ET): stopped at the path-cost proof
+
+Bank-13 layout chosen (all costs in single-speed T):
+- 0:06D5 NOP x3 -> LD DE,$DD09 (12 = 12). DE is untouched until 0D:76EE.
+- 0D:746D JP $76EE -> JP N (N = 0D:79BB, 70 free bytes). Same 16T, so every path
+  enters N at the original cycle. The original 76EE..7702 is left intact as dead code.
+- N re-implements 76EE. The paths through N:
+  - A, D880==1: byte-for-byte the same instructions. Exact.
+  - B, C4&$60==0 (JP Z,6F1D): the same instructions. Exact.
+  - C, a $20/$60 request: CP $40/JR NZ add 20T before the bank-19 helper. The tail
+    after the helper inlines 7485->7400: JP Z,6F1D / JP $7703 replaces two JP hops,
+    which saves 32T (Z) or 48T (NZ). With a 12T pad before the JP Z and a 16T pad
+    after it, both outcomes come out exactly -20, so the total is exact. The helper's
+    LY read lands 20T late; it sits at LY 144 with more than 400T of margin.
+  - D, a $40 request during the demo (DD09=1): CP $40, JR NZ, LD A,(DE), OR A and
+    JR NZ add **40T** before the helper. The same inlined tail repays 48T when the
+    helper returns NZ (exact with an 8T pad). When it returns Z (LCDC-off or the
+    D880==1 branch inside 19:6C80), it can only repay **32T**, which leaves the demo
+    path **+8T long** with nothing in path D left to cut. This breaks the exact-cycle
+    proof, so I did not build or run the ROM.
+  - F, a $40 request outside the demo: the P2 fast path (LY < $93 -> JP $7703, skipping
+    the helper), about 112T saved per frame that takes it.
+- Fixes to try next, in order:
+  1. Hold C4&$60 in B and test DD09 before the CP $40, so path D's overhead drops to
+     about 28T, which the 32T Z tail covers. This needs a liveness proof that B is
+     written before it is read on the 7703/742D/6F1D continuations.
+  2. Prove that 19:6C80 can never return Z for a $40 request while DD09=1, which
+     makes the Z tail unreachable on path D.
+- P4 (0D:6F82) is not part of this gate. It needs a fast copy of 6F1D..6F8F, with the
+  #34 sampler copied byte-for-byte, about 115 bytes. Bank 13 has 70+33+32+24 bytes
+  free, and N already uses about 45 of the 70. So P4 depends on relocating cold
+  bank-13 code first, for example a stage-entry-only routine moved behind the bank-0
+  far-call trampoline. That relocation also needs its own attract-identity proof.
+  Expected extra saving from P4: about 136 units/frame in gameplay.
+
+## Bigger lever: cut, not just spread, the $6E80 chain + bank-13 dispatch
+Spreading the same work over 2-4 frames lowers the peak VBlank cost per frame but
+not the average. The Stage-7 throughput gap is set by the average, because DX loses
+main-loop time on every frame. Spreading alone therefore closes about 0% of the gap.
+What closes it is skipping work that repeats the previous frame:
+1. Dirty-gate the $6E80 chain (about 1160 units/frame). Most frames republish
+   palette/attr state that has not changed. Keep a generation byte that the main loop
+   bumps whenever scene/palette/attr inputs change (D880, the DF0x scene state, the
+   C4 request), and have the chain return early when it matches. Static frames
+   could save about 800-1100 units.
+2. Collapse the per-frame D880 dispatch (stubs of about 100-136 units each, plus the
+   0824/73FC wrapper at about 440) into one jump table indexed by D880. This saves
+   about 250-400 units.
+3. The bank-19 LCDC/attr helper round trip (about 319 average, 888 per no-op call):
+   P2 already removes about 224 of it in gameplay.
+- Estimate: about 1100-1700 of the ~3300-unit gap (33-50%). That moves the Stage-7
+  ratio from about 0.976 to about 0.984-0.988, which is well above the gate's ±1%
+  noise. It is a design change in the colorizer (cache invalidation on every palette
+  writer, including the stream, menu, fade, hazard, boss and Ted paths). Its risk is
+  missed invalidations, which would show up as stale colors, not as timing problems.
+  Attract identity still needs the same DD09 gate or an exact-cycle early-out.
+- Effort: about 2-4 focused sessions, plus a full suite and hardware playtest. This is
+  Carmelo's call.
