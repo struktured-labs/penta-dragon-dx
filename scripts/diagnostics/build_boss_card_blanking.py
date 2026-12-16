@@ -45,7 +45,7 @@ import build_transition_palette_blanking as tpb  # noqa: E402
 
 # #94 menu-font-map-guard tip (main 46ec5d90).
 PARENT = "83b68f3443eb1db127aeb41f2820d50143cb1dbcd50045069791c5507d6c328c"
-CANDIDATE: str | None = None
+CANDIDATE: str | None = "5adaabb485ef21c7e6a95d7db06d156712189af4453ee5ae6ce78adcee783870"
 
 SITE = 0x759B                                   # bank 1: file offset == CPU address
 SITE_PRE = bytes.fromhex("cd2b49cd160a")        # CALL 492B; CALL 0A16
