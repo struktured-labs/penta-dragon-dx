@@ -67,3 +67,59 @@ amortizing across frames, which is a design change.
     python3 scripts/probes/perf_vblank/patch_vblank_fastpaths.py <83b68f34.gb> tmp/i52/P2-46/candidate.gb --only P2
     scripts/probes/perf_vblank/run_vblank_cost.sh <rom> tmp/i52/vb/idle-X.tsv 9000 none   # waits for a quiet host, singleflight, headless
     python3 scripts/probes/perf_vblank/vblank_cost_summary.py tmp/i52/vb/idle-base46.tsv tmp/i52/vb/idle-X.tsv
+
+
+## Demo-gate investigation (Dec 16, 2026, main 46ec5d90)
+
+### Demo-mode flag: DD09 (confirmed)
+- Stock writes: 00:0169 XOR A (cold init); 00:39C4 XOR A; 01:4173 LD A,1 (also sets
+  FFF4=1, then JP 01E8). Only reader: 00:00A8, which zeroes FF94/FF95 (new presses)
+  while DD09 != 0. The JP/EN tables are the same.
+- Probe (probe_vblank_cost.lua now logs DD09 and FFF4 every frame), main 83b68f34:
+  - idle 9000f: DD09=0 in every title scene (1b/1c/01/00/18). It goes to 1 at frame
+    6456, when attract gameplay starts (scene 02), and back to 0 at 8919, when the
+    attract ends. FFF4 tracks DD09 during attract (0101).
+  - scripted real game, 6000f: DD09=1 for only the first 42 stage-intro frames
+    (504-545), then 0 for all 5455 play frames (FFF4=1).
+- So DD09 is the native input-lock flag. It is held for the whole attract demo and
+  only briefly at a real stage intro.
+- DD09 alone is not a sufficient gate, because title frames have DD09=0. P1, P3 and
+  P4 change title-scene cycles (first diff at frames 34/81/128), so the gate must be
+  "DD09==0 AND D880 in gameplay (02..14)". P2 already fires only in gameplay.
+
+### Cycle accounting (single-speed T-states; the probe unit is 2 per T)
+| site | original | trim | saved | cheapest in-place gate (LD A,(nn)+OR A+Jcc) |
+|---|---|---|---|---|
+| P1 0:082E CALL 73FC -> JP 7464 | 40 | 24 | 16 | >= 32 -> net loss, drop as a standalone trim |
+| P3 0D:6EF4 INC HL/DEC HL/JP | 32 | 16 | 16 | >= 32 -> net loss, drop as a standalone trim |
+| P4 0D:6F82 CALL 6DA7+7xNOP (+6DA7 RET C in play) | 112 | 44 | 68 | 32, and only 10 bytes -> the JP to free space eats the rest (net ~4) |
+| P2 0D:76EE LCDC $40 fast path | +helper | - | ~112 | must also restore +16 on the non-$40 path |
+
+Per-site gating does not pay. The workable design is a single gate per frame with a
+split dispatch:
+1. 0:06D5 NOP NOP NOP (12T) -> LD DE,$DD09 (12T, 3 bytes). Cycle-neutral. DE was
+   pushed at 06D3 and is not touched before 082E. 00:0824 has exactly one caller
+   (06DC), and 0040 is JP 06D1.
+2. 0:082E CALL $73FC -> CALL G (the P1 site). G is in bank-13 free space at
+   0D:79BB (70 bytes, the only run of 40+ bytes):
+   LD A,(DE) 8 / OR A 4 / JR NZ,demo -> the original JP 7464 path. Demo-path cost
+   is +8T versus the original JP hop. Pay for it by removing 2 of the 7 NOPs at
+   0D:6F85, so the whole handler stays the same length on the demo path. The I/O
+   before 6F85 shifts by 8T, but the LY reads at 7464 and in the 19:6C80 helper run
+   at LY 144 with more than 400T of margin, which is the same justification #49's P2
+   used.
+   The scene check (D880 in 02..14) must also go on the G fast branch. The title
+   path then has to pay its 16-20T of check cost too, so the same NOP budget applies:
+   7 NOPs = 28T >= 8 + 20, which fits, and it must be proved per scene.
+3. The fast branch needs its own copy of 7464 + 76EE (with P2) + 6F1D..6F8F (with P4,
+   and with the #34 sampler copied verbatim). That is about 150 bytes against 70
+   contiguous free bytes, so the block has to be split across the 70/33/32/24-byte
+   runs, or 6F1D's prologue has to be shared by flagging only the P4 tail. This byte
+   budget is the remaining engineering work.
+- Upper bound on the gain: P2+P4 = about 180T = about 360 units/frame in real
+  gameplay (about 0.26% of a frame). DE is not live after 6F20 (CALL 570E etc.), so
+  the P4 tail cannot reuse DE and needs its own 16T re-read, which cuts the
+  realistic gain to about 300 units/frame.
+
+Status: flag confirmed and design costed. Not built yet (byte layout of the split fast
+copy is still open). No ROM change.
