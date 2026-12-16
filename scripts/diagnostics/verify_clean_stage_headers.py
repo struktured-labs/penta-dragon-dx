@@ -16,8 +16,8 @@ import time
 ROOT=Path(__file__).resolve().parents[2]
 # Use the shared project guard, not a separate worktree lock or raw emulator.
 HOST=Path('/home/struktured/projects/penta-dragon-dx').resolve()
-GUARD=HOST/'scripts/mgba-qt-singleflight'
-BOOT=HOST/'scripts/diagnostics/probe_stage_integrity.lua'
+GUARD=ROOT/'scripts/mgba-qt-singleflight'
+BOOT=ROOT/'scripts/diagnostics/probe_stage_integrity.lua'
 PROBE=Path(__file__).with_name('probe_clean_stage_headers.lua')
 sys.path.insert(0,str(ROOT/'scripts/diagnostics'))
 from runtime_tools import emulator_runtime_snapshot, reject_known_broken_cgb_runtime
@@ -81,7 +81,7 @@ def main():
             try:
                 with (d/'emulator.log').open('w') as log:
                     run=subprocess.Popen([str(GUARD),'--fastforward','--script',str(PROBE),str(rom)],
-                        cwd=HOST,env=env,stdout=log,stderr=subprocess.STDOUT)
+                        cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT)
                     deadline=time.monotonic()+30
                     stopped_by_owner=False
                     try:
@@ -101,7 +101,7 @@ def main():
                         except subprocess.TimeoutExpired:
                             run.kill(); run.wait()
             except subprocess.TimeoutExpired:
-                subprocess.run([str(HOST/'scripts/check_emulator_processes.sh')])
+                subprocess.run([str(ROOT/'scripts/check_emulator_processes.sh')])
                 raise
             if not stopped_by_owner or not result.exists():
                 report['failures'].append(f'{role} {target}: exit {run.returncode}; result_exists={result.exists()}')
@@ -128,7 +128,7 @@ def main():
         report['failures'].append('known-broken parent failed to reject')
     for name,path in [('original',a.original),('parent',a.parent),('candidate',a.candidate),
                       ('probe',PROBE),('boot_probe',BOOT),('guard',GUARD),
-                      ('runner',Path(__file__)),('runtime_tools',HOST/'scripts/diagnostics/runtime_tools.py')]:
+                      ('runner',Path(__file__)),('runtime_tools',ROOT/'scripts/diagnostics/runtime_tools.py')]:
         if sha(path)!=report['inputs'][name]['sha256']:
             report['failures'].append(f'{name} changed during run')
     if emulator_runtime_snapshot()!=runtime:

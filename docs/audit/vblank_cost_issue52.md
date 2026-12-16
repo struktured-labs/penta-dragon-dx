@@ -354,3 +354,207 @@ Probe: `probe_bank13_cov4.lua`. It sets bank-13 exec breakpoints plus **unsegmen
   - Title and intro scenes are unchanged.
   - Pixel hashes first differ at frame 616, in gameplay. That is expected: the freed VBlank time lets the main loop advance differently. Attract is unaffected, as shown above.
 - **Not done yet:** the patch is a post-build ROM patch and is not yet a stage in the release chain (`build_stream_source_candidate.py`, whose contract pins 83b68f34). The deterministic suite builds from source, so it would test main, not this ROM. The suite, the PR and the merge wait until the stage is added.
+
+## Rebased on #97 (main 42b1ee4c), Dec 16 2026
+- Stage vblank-demo-gate runs after boss-card-blanking. Source build JP 8bb835a4b46d01adbde338a34d2b73736d11370e5ec5bf1e65d4ff781c2ac161, EN fb67bd7603bde2e4b0f7a0a673a28988afd42c43c90d4fb1fce2b724759be733. Main JP 5adaabb4..., EN d45e2cd6...
+- Attract, 9000 idle frames: gated JP == clean main97 JP baseline on all columns; gated EN == main97 EN on all columns. The first fresh JP baseline differed because it loaded a .sav left by an earlier run.
+- Gameplay probe JP: scene 02 non-OAM VBlank mean 5359.3 -> 5149.7, saving 209.6 units/frame.
+- Bonus routes main vs gated: frames differ because gameplay timing legitimately differs, as the gameplay probe shows. The Stage 6 freeze comes from the route script; it is not a regression:
+  - At gated f1748 the game calls 00:1B35, the vanilla item-pickup message (sound 08, status window LCDC=E3). It waits in 00:1B5E for a new A/B/Select press (FF94 & 07). route9 holds A for the whole bonus, so a new press never arrives. FF93 keeps updating and VBlank keeps running.
+  - Main hits the same wait (1B35 at f1810, DCDB=01) once the route releases A now and then. With all keys released for 3 of every 60 frames, both ROMs finish the Stage 6 bonus: gated reaches scene 0A at f4176, main at f4251.
+  - A breakpoint at 0D:76FB over the whole Stage 6 run showed SVBK always 1 and the (HL) read always equal to bank-1 DD09. The fast path was taken only for a $40 request with DD09=0. No $40 or $20 request reaches 76FB during the bonus.
+  - HL liveness: a static walk from 0:06DC over every reachable path (the bank 13 VBlank chain, the bank 19 helper, and back to bank 0) finds no read of H, L or (HL) before HL is rewritten, apart from the intended ADD A,(HL) at 0D:76FB. DC09, which the helper path sets to $0D and the fast path leaves alone, is never read anywhere in the ROM.
+- Suite (first run): 80 passed, 10 failed, 10 blocked. Three failures were setup problems in this worktree (missing tmp/roms-main JP/EN pair and the r534 operator.ss9 fixture). The other seven passed on main 5adaabb4 and are attributed to the gate's timing change; they are not root-caused yet. Includes a visible Stage 2 scrolling palette error in playtest_secret_boss_handoff (frames 85-86).
+- Not merged.
+
+### Low-health sampler classification at 0:09C3 (#52, Dec 16 2026)
+- On the gated ROM, low_health_flicker, low_health_scene0b_publication and the clean replays of stage1_exact_destination_mutation each have one frame-end sample (sample 28, frame 148, both replays) taken at PC 0:09C3. That is the RET of the bank-switch helper 0:09BE-09C3 (LDH (99),A; LD (2100),A; RET), entered from the bank-1 tile compiler route with A=01, return address 01:4324, ROM bank 01 and SVBK=03.
+- With SVBK=3, the probe's D880/DD06/DCBB reads return private WRAM bank 3 (D880=00), not live game state. Samples 27 and 29 read D880=02, and nothing else in the row changes.
+- The probe already classified the same instant one instruction earlier (PC 09C0, A=01, return 4324, SVBK=3) as compiler_unreadable, but only for the r426 bulk profile. The faster VBlank shifts the sample point by one instruction.
+- Visible state: rendered frame 28 on the gated ROM is pixel-identical to main's rendered frames (the static pre-stimulus scene; samples 20-29 are all identical to main's same-index frames). The other low-health checks pass on the gated ROM: BGP E4 every frame, hazard mismatch frames 0, single-frame near-white spike max 3 and luma spike 0.044, first DD06=1 at sample 65 and first scene 0B at sample 68 (pre-trigger 60, deadline 76).
+- Change: probe_low_health_flicker.lua classifies PC 09C0 or 09C3 with the same five guards (A=01, return 4324, FF99=01, SVBK=03) as compiler_unreadable for every profile, and verify_low_health_flicker.compiler_mapper_sample accepts both PCs. Main's receipts have no such sample, so they are unaffected.
+
+### Handoff low-health recipe: boss hit pattern under the gated timing (#52, Dec 16 2026)
+- In playtest_secret_boss_handoff's low-health transition (ENTRY_ONCE_HP=109, live boss entry, defeat stimulus at frame 1800), each ROM starts from its own frame-7200 secret-run state, so the runs differ from frame 1 (gated: scene 18 at frame 1; main: scene 02).
+- Hit pattern: gated HP goes 109 -> 108 (681), then 8/8/8/8/16/8/8/8/16 hits from 818 to 838, down to 28 (0x1C). Main goes 109 -> 108 (734), 100 (931), 92 (932), 76 (936), and later small decrements; its minimum is 59.
+- DCBB < $20 makes the game open its item menu by itself (0:1D5D, input loop 1D78-1DC0, which exits only on a new B/Select/Start edge). Gated opens it at 887 (LCDC E3) and the route never presses B/Select, so the defeat at 1800 can't happen and the replay is incomplete. Main never opens it.
+- Why this is frame-alignment divergence, not a damage-logic change:
+  - The damage quanta are identical on both ROMs (8 and 16).
+  - No code reads DIV/LY for randomness. The 11 'F0 04' byte matches are all inside data, not code, and bank 0's only LY read (0:006D) is not an RNG.
+  - The gate's edits touch only the VBlank dispatch (0:06D5, the 0D:769B call, 0D:76A8-76C0, 0D:76EE-7702, 0D:74B4-74BF/74DC-74E4/74FC-74FE).
+  - From the same Crystal Dragon state, main and gated ROMs produce 90/90 identical screenshots over 900 frames, both idle and with a scripted fight.
+  - The faster VBlank changes which video frame each game-logic step lands on relative to the frame-indexed script, so Sara's overlap with the boss differs.
+- Recipe change: run_shalamar_transition.py --close-auto-menu (used by the low-health run). Only when the native menu loop actually executes (exec breakpoint 0:1D8B), it releases keys for 6 frames and then presses Select for 6 frames, once per menu entry. No memory writes; runs that never open the menu are unaffected.
+- Proof run (fixed Select at 900, gated ROM): the menu closes at 901, but HP keeps falling (28 -> 12 at 960 -> 4 at 975) and Sara dies (scene 17 at 976, title at 1254), so the recipe still can't reach the 1800 defeat on the gated timing. Closing the menu alone is not enough. Open question: the recipe needs either an earlier defeat stimulus or a health floor; I have not chosen one.
+
+### Handoff recipe decision: narrow low-health floor (#52, Dec 16 2026)
+- Decision (Carmelo): use a health floor, scoped narrowly, and keep --close-auto-menu. Reason: frame-alignment divergence. The faster VBlank changes which video frame each game-logic step lands on relative to the frame-indexed route, so the boss's hit pattern differs (gated HP 109 -> 28 by frame 838; main's minimum is 59). Damage logic is unchanged (same 8/16 quanta, no timer/LY-based RNG, Crystal Dragon fight pixel-identical from the same state).
+- Implementation:
+  - run_shalamar_transition.py --hp-floor sets TRANSITION_HP_FLOOR=1. probe_shalamar_transition.lua, from the live boss entry (frame 121) through the end of the run (the Stage-2 capture; widened from 'until the defeat stimulus', see below), writes DCBB = $20 only when DCBB < $20.
+  - It never lowers HP and never writes when DCBB >= $20. After the defeat frame (stage-2 transition, score card, Stage 2) it never writes at all.
+  - Every write is logged to hp-floor.tsv (frame, before, after) and copied into the transition receipt as hp_floor_writes.
+  - verify_playtest_boss_handoff.py passes --close-auto-menu --hp-floor for the low-health run on every ROM, so main and gated use the identical recipe.
+- Why it can't mask what the gate checks: the gate judges the Shalamar transition palettes and the Stage-2 attributes after the defeat stimulus. After the defeat the floor still writes only DCBB and only up to the band floor, so it cannot change a palette or attribute value the gate compares; its only effect there is to keep the native auto-menu (DCBB < $20) from opening inside the Stage-2 window. The floor touches only DCBB, never palettes, attributes, caches, scene, OAM or code. Holding DCBB at >= $20 keeps the run in the low-health band (20..7F sets DD06=1 / scene 0B) that the recipe exists to exercise.
+
+### Floor widened through the Stage-2 capture (#52, Dec 16 2026, ~08:20 ET)
+- Why: with the floor ending at the defeat frame, a post-defeat hit dropped DCBB below $20 on the gated timing, the native low-health auto-menu opened during the Stage-2 capture, and the Stage-2 check saw 9 stale/missing attribute cells.
+- That stale-attribute state is a pre-existing DX bug on main, not a gate interaction: forcing the same menu open and closing it with Select on main leaves the same kind of stale attribute cells (the menu's 14:7C8E blitter writes attribute 0 and the window page's attributes come back only with a later upload). It is tracked separately (menu-close attribute fix, own branch and PR) and does not block #52.
+- Change (option a, Carmelo): the logged floor now runs from frame 121 through the end of the run. Same rule: raise DCBB to $20 only when below, never lower it, log every write (hp-floor.tsv and hp_floor_writes, with frame, before, after, source). Identical recipe on main and gated. No assertion changed.
+- Frame-end only was too coarse: first rerun still opened the menu at 4045 (DCBB 1B at 4042). A hit or the native 01:41F1 drain can drop DCBB below $20 and the native check at 01:5050 (LD A,[DCBB]; CP $20; with DD06=2 it does SET 2,[FF94] = auto-menu request) reads it in the same frame. So the same clamp also runs immediately before 01:5050 executes (exec breakpoint, ROM bank 1), on the exact byte it reads. Those writes are logged with source 5050.
+- The one-shot diagnostic HP setter used for the main/gated comparison was removed from probe_shalamar_transition.lua; release gates never used it.
+
+### Handoff cold prefix lengthened to 7500 frames (#52, Dec 16 2026, ~08:32 ET)
+- With the floor fixed, gated passed the Stage-2 attribute and scrolling checks and then failed "one observed secret-return boundary required". The cold secret prefix (7200 frames, frame-indexed inputs) shows the same frame-alignment shift: main's secret boss (stage 07 scene 0A) ends at 6917 (card 6936, Stage1 return 7101); gated's ends at 7051 (card 7071), so its return edge (~7236) fell after the 7200-frame trace.
+- Change: ENTRY_FRAMES for the cold prefix is 7500 on every ROM. All transition runs still start from frame-7200.ss0; main's first 7200 frames are unchanged (deterministic). The check is unchanged: exactly one observed return boundary, and a captured card checkpoint within the 240-frame replay tail.
+
+### Full suite moved to rbm-train-2; host-checkout path fix (#52, Dec 16 2026, ~09:10 ET)
+- Seven gate runners (run_shalamar_transition, verify_native_stage_records, run_stage_patrol, verify_clean_stage_headers, verify_secret_map_rotation, run_projectile_ownership, check_projectile_ownership) loaded probes, the guard and helper modules from the hard-coded host checkout /home/struktured/projects/penta-dragon-dx instead of the checkout under test. On blackmage that is a different checkout whose probe_stage_integrity.lua and probe_secret_entry.lua differ from this branch, so those gates were not testing these sources and their inputs were outside the suite fingerprint. They now use ROOT (this checkout). Only the r454 LD_LIBRARY_PATH default still points at the host build, and the runtime snapshot records it.
+- The rbm-train-2 environment matched blackmage: mGBA r454 built from the same source tree (98ab2436 plus the same io.c diff, identical tree hash). The handoff gate on main97clean and low_health_flicker, boss_arenas and death_gameover on gate96 produced byte-identical PNG frames and TSV traces. Savestates match in the core state; only the 24-byte wall-clock extdata differs.
+
+
+## Movement-stress regression and exact-decision fix (2026-12-16)
+
+The full suite on gate96 (34070929) failed `gameplay_movement_stress` at 0.96899 throughput
+(floor 0.97; main97clean passes at 0.97351). Seeds 10/20 kept the stage-7
+patrol in the 2-px "slow" state far longer (34 vs 13 and 35 vs 16 half-cycles).
+Original-ROM traces were identical in both runs; DX positions were identical
+until seed 10 loop 154 / seed 20 loop 55, after which only the gated ROM drifted.
+
+Root cause, first pass (static; superseded below): a demo-gate decision leak in
+the CP $94 window.
+The bank-19 helper decides "apply the $40 BG/window page flip now" (NZ, 7703)
+vs "defer" (Z, 6F1D) from the LY it reads at 19:6C8E, 220T after 0D:76FB. The
+gate96 fast block read LY 40T after 76FB (180T early) and compared with $94,
+so an early read of $93 that main would have seen as $94 flipped the page a
+frame earlier and moved the whole 6F1D chain (joypad read, 6E00/6B00 object
+pass) behind it. The non-fast (CD) path also read LY 28T late (the dispatch
+cost before the stock 0847 call), which could skip a $20 attribute GDMA.
+
+Fix (gate99, 2a49dcb3...):
+* Fast block 0D:74DC (22 bytes): early LY <= $92 -> NZ, >= $94 -> Z, == $93 ->
+  wait to exactly 220T and decide on a second LY read. Every decision equals
+  the helper's; the saving is kept except in LY==$93 frames.
+* CD path 0D:76B0 -> CDX 0D:74C0: enters the helper at 19:6C8E through the
+  stock bank switch 0061 with return chain [76B6][084D][6C8E] (pre-checks at
+  6C80-6C8D are known to fall through: D880 != 1, LCD on), padded so the LY read
+  is at 220T exactly like main. CDT 0D:74CD restores HL=DD09 and pads the tail
+  so Z/NZ cost 140T/168T from the helper RET, the same as main, so attract
+  (DD09=1) stays cycle-identical.
+* All new bytes sit in the dead 0D:7400 arena-LUT slot (74B4-74F1); 74FC-74FE
+  are back to the parent bytes.
+
+
+### Correction: the remaining divergence is a timer-RNG phase shift (2026-12-16, trace-confirmed)
+
+The exact-decision fix above is real but does not explain the seed 10/20 route
+change (gate96 and gate99 produce the same seed-10 coordinate trace). Trace
+tmp/i52/vbt (mGBA r454, hetzner) with VBlank/STAT/timer ISR, 7464/fast/7703,
+RNG-reader and main-loop join markers:
+
+* RNG: random() at 0:0D5D reads table 0:0D85 at cursor FFD1 and post-increments
+  it; the timer ISR (0:0050 -> 06B3 -> 0D79) also increments FFD1 every tick.
+  So each draw depends on how many free-running timer ticks precede it.
+* The VBlank ISR returns ~860 T earlier on $40 frames; by the equal-world
+  injection join the gated main loop runs ~13 lines ahead (frame 810: join at
+  LY 7 vs LY 20). The timer tick is at LY 18, so main injects FFD1=seed after
+  that tick and gated before it: from the first post-injection draw onward the
+  gated cursor is +1 (seed 10: first draw 0E vs 0D; seed 20: 18 vs 17).
+  Game-state WRAM at joins 1-4 is otherwise identical (only stack bytes differ).
+* Different draws -> different enemy decisions -> loop 3 takes one more frame
+  (join 817/LY27 vs 816/LY140), and the patrol routes diverge.
+* The DI-delayed VBlank ISRs (LY 0/22/81 entries from the map-copy and other DI
+  sections) occur identically in both ROMs; they are not the cause.
+
+This is inherent to returning VBlank cycles to the main loop: any change in
+main-loop phase moves RNG draws across timer ticks. Per-seed movement ratios
+(gate99 minus main97): -0.013, -0.022, -0.011, -0.004, +0.017, +0.018, +0.001,
++0.011, -0.012 (mean -0.002), i.e. both signs, no systematic slowdown.
+The same sensitivity makes the scripted secret run in the boss-handoff cold
+prefix take a different course (gate99 stays in 07/0A to frame 7500; gate96
+returned at 7239; main97 before 7200).
+
+
+## Pinned-RNG harness and like-for-like comparison (2026-12-16, final)
+
+### Mechanism (recap)
+FFD1 is the game's RNG cursor. random() at 0:0D5D reads 0:0D85[FFD1] and
+post-increments it; the free-running timer interrupt (0:0050 -> 0:06B3 ->
+CALL 0:0D79 at 0:06C4) advances it once per tick (about every 104 scanlines,
+~1.5 per frame). A draw therefore depends on how many timer ticks precede it
+inside the frame. gate99 gives VBlank cycles back to the main loop, so the
+loop runs a few scanlines earlier and the same game state reaches different
+draws. Timer-tick-aligned seeding (first step) made the first two draws equal
+(seed 10: 0D 0E, seed 20: 17 18 on both) but draw 3 in frame 812 already
+differs (main97 at LY129 after a tick, gate99 at LY117 before it). Alignment
+at injection alone cannot make the comparison like-for-like.
+
+### Pinned mode (harness only; ROMs untouched)
+STAGE_SPEED_RNG_PIN=1 (probe_stage_speed.lua, inherited by the stage-7 state
+probe) and ENTRY_RNG_PIN=1 (probe_secret_entry.lua, inherited by the
+transition probe) undo only the timer ISR's increment: entry to 0:0D79 whose
+return address is 0:06C7 saves FFD1, its RET at 0:0D84 restores it. The 0:0692
+jump-table entry, every draw and all game code still run natively; the probes
+assert the native 0D79 bytes and the 06C4 call. Every ROM in a comparison
+(original, main97, gate99, broken control) gets the same treatment. The
+release gates pass --rng-mode pinned to gameplay_speed_parity and
+gameplay_movement_stress; verify_playtest_boss_handoff pins every replay
+(cold secret prefix, transitions, repeat, low-health recipe, scroll and
+return replays). The matrix always assigns STAGE_SPEED_RNG_PIN and records
+rng_mode in its receipt.
+
+Evidence (diagnostic tmp/i52/vbt/probe_lag.lua on rbm-train-2, seed 10, 1200
+frames, both patrol variants): with the timer increment undone, main97 and
+gate99 run 322 identical logical loops, every loop within -4..+12 scanlines,
+and end at frame 1981 with identical WRAM/HRAM (hash 44d283cc). The only
+hash differences are joins where gate99 is at LY143, before the VBlank ISR,
+and main97 just after it; the next join is equal again. No lag frame exists
+in gate99 that main97 does not take: every native-mode difference is
+downstream of the draw/tick interleave. Over the full 4000-frame movement
+gate the two still drift apart late in some seeds (e.g. seed 0 loop 50,
+seed 10 loop 527), which the existing combined-seed metric absorbs.
+
+### Duplicate-join rule (verify_stage7_state_patrol.py)
+The $0ABB frame-parity wait can pass the join twice in one loop. Coordinate
+rows now carry LY. A duplicate must equal the first hit in every field except
+LY (unchanged rule); additionally a VBlank-straddle duplicate may differ in
+frame (+1) and LY only, when the first hit is at LY >= 136 and the second is
+within 24 lines. Input, planned input, half-cycles, room, X and Y must still
+match exactly; anything else fails. Unit-tested (accept and reject cases).
+Across every capture of this investigation the only frame-differing
+duplicates were seed 10 at LY143 -> LY147 (frame 735 -> 736), i.e. across the
+VBlank start at LY144.
+
+### Secret-boss handoff
+- Frame-keyed vs loop-keyed input. Before the frame-1201 warp the persistent
+  state (position, HP, scene) is identical in both ROMs (pinned). The warp and
+  down key start on host frame 1201; main97 moves at 1202, gate99 at 1207
+  (its loop 157 starts at frame 1200 LY142). Driving the warp and keys from
+  the native loop top 0:016C instead was tried and rejected: gate99's loop
+  tops run 50-90 scanlines earlier than main97's in this scene (not
+  VBlank-locked), and Sara's walk advances per frame, so the same five loops
+  of "down" walked main97 into the doorway (25 frames) but not gate99 (22
+  frames). The game mixes per-frame and per-loop timing, so no input clock is
+  exactly like-for-like; the gate keeps its frame-keyed recipe.
+- Low-health scroll replay. The low-health recipe already holds DCBB >= $20;
+  its frame-4200 checkpoint can sit exactly at $20, and without a floor one
+  enemy hit in the 240-frame scroll replay drops HP below $20 and the game
+  correctly opens its MEDICAL auto-menu (window), which this palette/scroll
+  check does not measure (it reported "LCD off/window is outside the gameplay
+  oracle"). ENTRY_HP_FLOOR=1 extends the same logged $20 floor through the
+  scroll replay (frame end and just before 01:5050). Palette and scroll
+  assertions unchanged.
+
+### Native vs pinned values (main97 = 5adaabb4, the baseline)
+| gate | main97 native (old harness) | main97 pinned (new) | gate99 pinned |
+|---|---|---|---|
+| movement stress combined (floor 0.97) | 0.97351 PASS | 0.97633 PASS | 0.98241 PASS |
+| movement per-seed 0/10/20/30/50/60/70/80/90 | .983 1.002 .995 1.005 .969 .977 .993 .964 .982 | .911 .989 .975 .978 .977 .970 .988 .945 .977 | .953 .986 .976 .977 .977 1.003 .988 1.011 .978 |
+| speed parity stages 1-6 | 1.012 .977 .996 .997 .966 1.003 PASS | 1.010 .984 .979 .997 .995 1.001 PASS | 1.010 .988 .982 1.000 .999 1.004 PASS |
+| handoff secret prefix 07/02, 0A, return | 1229, 4080, 7101 | 1227, 4090, 7115 | 1229, 4125, 7094 |
+| handoff low-health scroll start HP / floor writes | 86 / n.a. (prefix-only pin) | 32 / 11 | 32 / 0 |
+| handoff gate | PASS | PASS | PASS |
+
+Informational native-RNG side report (not gating): gate99 movement stress
+under the aligned native harness passes, combined 0.98425 (per-seed .998
+.992 .973 .993 .995 .986 .992 .977 .949). Main97's native per-seed values are
+unchanged by the LY-20 timer alignment.

@@ -194,7 +194,8 @@ def build(output, presentation=False, arena_alias=False, arena_completion_safe=F
           death_fade_white=False, menu_frame_reinstall=False,
           stage1_bronze_spike=False, arena_select_latch=False,
           cave_bonus_attribute_lut=False, menu_font_map_guard=False,
-          boss_card_blanking=False):
+          boss_card_blanking=False,
+          vblank_demo_gate=False):
     if menu_open_map_hold and not transition_palette_blanking:
         raise ValueError('menu-open map hold requires the transition-palette-blanking chain')
     if death_fade_white and not menu_open_map_hold:
@@ -211,6 +212,8 @@ def build(output, presentation=False, arena_alias=False, arena_completion_safe=F
         raise ValueError('menu font map guard requires the cave-bonus attribute LUT chain')
     if boss_card_blanking and not menu_font_map_guard:
         raise ValueError('boss card blanking requires the menu-font-map-guard chain')
+    if vblank_demo_gate and not boss_card_blanking:
+        raise ValueError('vblank demo gate requires the boss-card-blanking chain')
     if transition_palette_blanking and not soft_reset_cold_init:
         raise ValueError('transition palette blanking requires the soft-reset cold-init chain')
     if soft_reset_cold_init and not native_stage_records:
@@ -490,6 +493,15 @@ def build(output, presentation=False, arena_alias=False, arena_completion_safe=F
                             builder=str(Path(boss_card.__file__).resolve()),
                             builder_sha256=digest(Path(boss_card.__file__).read_bytes())))
         parent = result
+    if vblank_demo_gate:
+        # #52: exact-cycle demo-gated P2 (HL merge); attract timing unchanged, gameplay VBlank shorter.
+        import build_vblank_demo_gate as vblank_gate
+        result = vblank_gate.build(parent, stock)
+        records.append(dict(name='vblank-demo-gate', parent_sha256=digest(parent),
+                            candidate_sha256=digest(result),
+                            builder=str(Path(vblank_gate.__file__).resolve()),
+                            builder_sha256=digest(Path(vblank_gate.__file__).read_bytes())))
+        parent = result
     if source.read_bytes() != source_bytes:
         raise ValueError('palette source changed during construction')
     (output / 'candidate.gb').write_bytes(parent)
@@ -535,6 +547,7 @@ def build(output, presentation=False, arena_alias=False, arena_completion_safe=F
     receipt['cave_bonus_attribute_lut'] = cave_bonus_attribute_lut
     receipt['menu_font_map_guard'] = menu_font_map_guard
     receipt['boss_card_blanking'] = boss_card_blanking
+    receipt['vblank_demo_gate'] = vblank_demo_gate
     if release_lock:
         # #34 is closed by the arena-select-latch stage (the old select buffer stays out).
         receipt['deferred_issues'] = [] if arena_select_latch else [34]
@@ -618,6 +631,8 @@ if __name__ == '__main__':
                         help='requires --cave-bonus-attribute-lut; title->menu card font load stops overwriting the BG maps (#94)')
     parser.add_argument('--boss-card-blanking', action='store_true',
                         help='requires --menu-font-map-guard; bonus-exit BOSS ?? card load hidden behind black CGB palettes (#97)')
+    parser.add_argument('--vblank-demo-gate', action='store_true',
+                        help='requires --boss-card-blanking; exact-cycle demo-gated VBlank fast path (#52)')
     args = parser.parse_args()
     print(json.dumps(build(args.output, presentation=args.presentation, arena_alias=args.arena_alias,
                            arena_completion_safe=args.arena_completion_safe,
@@ -643,4 +658,5 @@ if __name__ == '__main__':
                            arena_select_latch=args.arena_select_latch,
                            cave_bonus_attribute_lut=args.cave_bonus_attribute_lut,
                            menu_font_map_guard=args.menu_font_map_guard,
-                           boss_card_blanking=args.boss_card_blanking), indent=2))
+                           boss_card_blanking=args.boss_card_blanking,
+                           vblank_demo_gate=args.vblank_demo_gate), indent=2))

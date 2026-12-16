@@ -56,9 +56,41 @@ local function visible(base)
  end
  return count
 end
+-- #52: logged low-health floor for the handoff low-health run. The faster
+-- VBlank shifts frame alignment, so the frame-indexed route can let the boss
+-- land enough hits to push Sara below the low-health band and kill her before
+-- the defeat stimulus, or let a later hit open the native auto-menu inside the
+-- Stage-2 check window. From the live boss entry (frame 121) through the end of
+-- the run (the Stage-2 capture), if DCBB < $20 raise it to exactly $20 (the band
+-- floor); never write when DCBB >= $20, never lower it, and log each write.
+-- The frame-end check alone is too coarse: a hit or the native 01:41F1 drain can
+-- drop DCBB below $20 and the native low-health check at 01:5050 (LD A,[DCBB];
+-- CP $20 -> SET 2,[FF94] auto-menu request) can read it in the same frame. So
+-- the same clamp also runs immediately before 01:5050 executes, on the exact
+-- byte that instruction reads (current SVBK bank). Logged with source 5050.
+local hp_floor=os.getenv('TRANSITION_HP_FLOOR')=='1'
+local hp_floor_log=hp_floor and assert(io.open(out..'/hp-floor.tsv','w')) or nil
+if hp_floor_log then hp_floor_log:write('frame\tbefore\tafter\tsource\n');hp_floor_log:flush() end
+if hp_floor then
+ emu:setBreakpoint(function()
+  if frame<121 then return end
+  local hp=emu:read8(0xDCBB)
+  if hp<0x20 then
+   emu:write8(0xDCBB,0x20)
+   hp_floor_log:write(string.format('%d\t%02X\t20\t5050\n',frame,hp));hp_floor_log:flush()
+  end
+ end,0x5050,1)
+end
 callbacks:add('frame',function()
  frame=frame+1
  local w=assert(emu.memory.wram)
+ if hp_floor and frame>=121 then
+  local hp=w:read8(0x1CBB)
+  if hp<0x20 then
+   w:write8(0x1CBB,0x20)
+   hp_floor_log:write(string.format('%d\t%02X\t20\tframe\n',frame,hp));hp_floor_log:flush()
+  end
+ end
  if frame==defeat_frame then
   -- Native bank2:406F..4079 checks DDA3/4 for zero before JP4244.
   -- Do not touch Sara health DCBB, scene, palette, OAM or code.
@@ -74,7 +106,32 @@ end)
 dofile(assert(os.getenv('SECRET_REPLAY_PROBE')))
 -- Override the replay's fire pulse after the defeat stimulus so the score
 -- card remains visible for inspection; resume its native A pulses at1600.
+-- #52: native low-health auto-menu. When DCBB drops below $20 the game opens
+-- its item menu by itself (0:1D5D, input loop 1D78-1DC0, which waits for a new
+-- B/Select/Start edge). Only when that loop is actually executing, release all
+-- keys for 6 frames and press Select for 6 frames (ordinary input), once per
+-- menu entry. No memory writes. Runs that never open the menu are unaffected.
+local auto_menu=os.getenv('TRANSITION_CLOSE_AUTO_MENU')=='1'
+local menu_seen,menu_close_at=false,nil
+if auto_menu then
+ emu:setBreakpoint(function() menu_seen=true end,0x1D8B)
+end
 callbacks:add('frame',function()
+ if auto_menu then
+  if menu_seen and not menu_close_at then
+   menu_close_at=frame
+   edges:write(string.format('%d\tAUTO_MENU_DETECTED\t%02X\n',frame,emu:read8(0xFF99)));edges:flush()
+  end
+  if menu_close_at then
+   if frame<menu_close_at+6 then emu:setKeys(0)
+   elseif frame<menu_close_at+12 then emu:setKeys(4)
+   else
+    if frame==menu_close_at+12 then edges:write(string.format('%d\tAUTO_MENU_SELECT_DONE\t%02X\n',frame,emu:read8(0xFF99)));edges:flush() end
+    menu_close_at=nil
+   end
+  end
+  menu_seen=false
+ end
  if frame>=defeat_frame and frame<defeat_frame+1420 then emu:setKeys(0) end
  local close_at=tonumber(os.getenv('TRANSITION_CLOSE_MENU_FRAME') or '-1000')
  if frame==close_at then

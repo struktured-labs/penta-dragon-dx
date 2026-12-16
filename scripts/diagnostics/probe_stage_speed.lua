@@ -7,6 +7,7 @@
 --   STAGE_SPEED_MODE    right, left, up, down, stationary, patrol, vertical-patrol,
 --                       loop-patrol, or loop-vertical-patrol
 --   STAGE_SPEED_FRAMES  measured rendered frames (default 600)
+--   STAGE_SPEED_RNG_PIN 1 = #52 pinned-RNG mode (timer ISR does not advance FFD1)
 --   STAGE_SPEED_DMA_COMMAND_ADDR  optional legacy single breakpoint at the
 --                                 candidate's HDMA5 write
 --   STAGE_SPEED_DMA_COMMAND_ADDRS optional comma-separated HDMA5 write sites;
@@ -60,6 +61,49 @@ local COMPILER_BANK = tonumber(os.getenv("STAGE_SPEED_COMPILER_BANK") or "0")
 local COMPILER_START = tonumber(os.getenv("STAGE_SPEED_COMPILER_START") or "0")
 local COMPILER_END = tonumber(os.getenv("STAGE_SPEED_COMPILER_END") or "0")
 local TRACE_ADDRS_RAW = os.getenv("STAGE_SPEED_TRACE_ADDRS") or ""
+-- #52 pinned-RNG mode (STAGE_SPEED_RNG_PIN=1; harness-only, the ROM is untouched).
+-- FFD1 is the game's RNG cursor: random() at 0:0D5D reads 0:0D85[FFD1] and
+-- post-increments it, and the free-running timer ISR (0:0050 -> 0:06B3,
+-- CALL 0:0D79 at 0:06C4) also advances it once per tick. Each draw therefore
+-- depends on where the main loop sits relative to the timer grid, so a ROM
+-- whose main loop runs a few scanlines earlier (#52 gives VBlank cycles back)
+-- reaches different draws from the same game state and diverges. In pinned
+-- mode the harness undoes only the timer ISR's increment (entry at 0D79 with
+-- return address 06C7, value restored at its RET 0D84); draws, the 0:0692
+-- jump-table entry and all game code still run natively. Every ROM in a
+-- comparison (original, reference, candidate) gets the same treatment.
+-- Evidence (docs/audit/vblank_cost_issue52.md): main97 vs gate99 then run
+-- 322 identical logical loops and end with identical WRAM/HRAM (44d283cc).
+-- (No new top-level local: this chunk is at Lua's 200-local limit.)
+if os.getenv("STAGE_SPEED_RNG_PIN") == "1" then
+  local pinned_value = nil
+  local pin_checked = false
+  local function pin_sp()
+    local ok, r = pcall(function() return emu:readRegister("SP") end)
+    if not ok or r == nil then r = emu:readRegister("sp") end
+    return r & 0xFFFF
+  end
+  emu:setBreakpoint(function()
+    local s = pin_sp()
+    if emu:read8(s) + 256 * emu:read8(s + 1) ~= 0x06C7 then return end
+    if not pin_checked then
+      local tick = {0xF0, 0xD1, 0x3C, 0xFE, 0x64, 0x38, 0x02, 0x3E, 0x00, 0xE0, 0xD1, 0xC9}
+      for i, v in ipairs(tick) do
+        assert(emu:read8(0x0D78 + i) == v, "pinned RNG requires the native 0:0D79 tick")
+      end
+      assert(emu:read8(0x06C4) == 0xCD and emu:read8(0x06C5) == 0x79
+        and emu:read8(0x06C6) == 0x0D, "pinned RNG requires the native timer-ISR call")
+      pin_checked = true
+    end
+    pinned_value = emu:read8(0xFFD1)
+  end, 0x0D79)
+  emu:setBreakpoint(function()
+    if pinned_value ~= nil then
+      emu:write8(0xFFD1, pinned_value)
+      pinned_value = nil
+    end
+  end, 0x0D84)
+end
 local ABI_ENTRY_ADDR = tonumber(os.getenv("STAGE_SPEED_ABI_ENTRY_ADDR") or "0")
 local ABI_EXIT_ADDR = tonumber(os.getenv("STAGE_SPEED_ABI_EXIT_ADDR") or "0")
 local ABI_FALLBACK_ADDR = tonumber(

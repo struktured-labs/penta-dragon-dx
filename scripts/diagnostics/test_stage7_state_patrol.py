@@ -11,15 +11,41 @@ import verify_stage7_state_patrol as verify
 def row(
     ordinal: int, loop: int, frame: int, consumed: int, planned: int,
     half_cycles: int, room: int, x: int, y: int = verify.EXPECTED_SETTLED_Y,
+    ly: int = 0,
 ) -> dict[str, int]:
     return {
         "ordinal": ordinal, "loop": loop, "frame": frame,
         "consumed": consumed, "planned": planned,
-        "half_cycles": half_cycles, "room": room, "x": x, "y": y,
+        "half_cycles": half_cycles, "room": room, "x": x, "y": y, "ly": ly,
     }
 
 
 class Stage7StatePatrol(unittest.TestCase):
+    def test_vblank_straddle_duplicate_only(self):
+        first = row(5, 4, 100, 0x10, 0x10, 1, 7, 120, ly=143)
+        ok = dict(first, ordinal=6, frame=101, ly=1)
+        self.assertTrue(verify.is_vblank_straddle_duplicate(first, ok))
+        rows = [row(1, 1, 0, 0, 0x10, 0, 5, 96), row(2, 2, 4, 0x10, 0x20, 1, 3, 152),
+                row(3, 3, 8, 0x20, 0x10, 2, 7, 92, ly=143)]
+        dup = dict(rows[-1], ordinal=4, frame=9, ly=2)
+        logical, duplicates = verify.normalize_rows(rows + [dup], 3, "straddle")
+        self.assertEqual((len(logical), duplicates, verify.STRADDLE_COUNTS["straddle"]), (3, 1, 1))
+        for change in (dict(x=122), dict(consumed=0x20), dict(planned=0x20),
+                       dict(half_cycles=2), dict(room=3), dict(y=1650),
+                       dict(frame=102), dict(frame=100, ly=150)):
+            self.assertFalse(verify.is_vblank_straddle_duplicate(first, dict(ok, **change)), change)
+        mid = dict(first, ly=80)
+        self.assertFalse(verify.is_vblank_straddle_duplicate(mid, dict(mid, ordinal=6, frame=101, ly=90)))
+        late = dict(ok, ly=60)
+        self.assertFalse(verify.is_vblank_straddle_duplicate(first, late))
+        with self.assertRaises(ValueError):
+            verify.normalize_rows(rows + [dict(dup, x=94)], 3, "bad")
+        same = dict(rows[-1], ordinal=4, ly=147)
+        logical, duplicates = verify.normalize_rows(rows + [same], 3, "same")
+        self.assertEqual((duplicates, verify.STRADDLE_COUNTS["same"]), (1, 0))
+        with self.assertRaises(ValueError):
+            verify.normalize_rows(rows + [dict(same, x=94)], 3, "same-bad")
+
     def test_row_validation_and_mutation_controls(self):
         rows = [
             row(1, 1, 0, 0, 0x10, 0, 5, 96),

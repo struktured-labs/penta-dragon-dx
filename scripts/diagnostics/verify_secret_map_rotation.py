@@ -16,7 +16,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 HOST = Path('/home/struktured/projects/penta-dragon-dx').resolve()
-sys.path.insert(0, str(HOST/'scripts/diagnostics'))
+sys.path.insert(0, str(ROOT/'scripts/diagnostics'))
 from runtime_tools import emulator_runtime_snapshot, reject_known_broken_cgb_runtime
 
 
@@ -48,8 +48,8 @@ def main():
     runtime=emulator_runtime_snapshot()
     reject_known_broken_cgb_runtime(runtime)
     paths={'probe':Path(__file__).with_name('probe_secret_map_rotation.lua'),
-           'replay':HOST/'scripts/diagnostics/probe_secret_entry.lua',
-           'guard':HOST/'scripts/mgba-qt-singleflight',
+           'replay':ROOT/'scripts/diagnostics/probe_secret_entry.lua',
+           'guard':ROOT/'scripts/mgba-qt-singleflight',
            'runner':Path(__file__), 'parent':args.parent, 'candidate':args.candidate}
     report=dict(scope=__doc__, inputs={k:identity(v) for k,v in paths.items()},
                 runtime=runtime, runs={}, failures=[])
@@ -69,7 +69,7 @@ def main():
                 result=subprocess.run([str(paths['guard']),'--fastforward','-C','mute=0',
                     '-C','volume=256','-C','fastForwardMute=-1','-C','fastForwardVolume=256',
                     '--script',str(folder/'probe.lua'),str(folder/'candidate.gb')],
-                    cwd=HOST,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=50)
+                    cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=50)
             if result.returncode:
                 raise RuntimeError(f'{role}: emulator exit {result.returncode}')
             with (folder/'trace.tsv').open() as f:
@@ -92,7 +92,7 @@ def main():
                 report['failures'].append(f'{key} changed during replay')
     except Exception as error:
         report['failures'].append(str(error))
-        subprocess.run([str(HOST/'scripts/check_emulator_processes.sh')],check=False)
+        subprocess.run([str(ROOT/'scripts/check_emulator_processes.sh')],check=False)
         raise
     finally:
         report['passed']=not report['failures'] and len(report['runs'])==2

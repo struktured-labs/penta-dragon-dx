@@ -37,8 +37,8 @@ from runtime_tools import emulator_runtime_snapshot, reject_known_broken_cgb_run
 
 STOCK_SHA = records.ORIGINAL
 HOST = Path('/home/struktured/projects/penta-dragon-dx').resolve()
-GUARD = HOST / 'scripts/mgba-qt-singleflight'
-BOOT = HOST / 'scripts/diagnostics/probe_stage_integrity.lua'
+GUARD = ROOT/'scripts/mgba-qt-singleflight'
+BOOT = ROOT/'scripts/diagnostics/probe_stage_integrity.lua'
 PROBE = Path(__file__).with_name('probe_clean_stage_headers.lua')
 TARGETS = tuple(range(records.RECORDS))
 ANIM = slice(19 * 2, 28 * 2)   # header hex digits for $FFAE-$FFB6
@@ -83,7 +83,7 @@ def run_probe(rom_path: Path, target: int, directory: Path) -> dict:
     stopped = False
     with (directory / 'emulator.log').open('w') as log:
         run = subprocess.Popen([str(GUARD), '--fastforward', '--script', str(PROBE), str(rom)],
-                               cwd=HOST, env=env, stdout=log, stderr=subprocess.STDOUT)
+                               cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
         deadline = time.monotonic() + 30
         try:
             while run.poll() is None:

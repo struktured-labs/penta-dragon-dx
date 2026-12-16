@@ -7,6 +7,49 @@ local warpFrame=tonumber(os.getenv('ENTRY_WARP_FRAME') or '1201')
 local pendingWarp=nil
 local previousScene,previousStage=-1,-1
 local wram=assert(emu.memory.wram)
+-- #52 pinned-RNG mode (ENTRY_RNG_PIN=1; harness-only, the ROM is untouched).
+-- FFD1 is the game's RNG cursor: random() at 0:0D5D reads 0:0D85[FFD1] and
+-- post-increments it, and the free-running timer ISR (0:0050 -> 0:06B3,
+-- CALL 0:0D79 at 0:06C4) also advances it once per tick. Each draw therefore
+-- depends on where the main loop sits relative to the timer grid, so a ROM
+-- whose main loop runs a few scanlines earlier (#52 gives VBlank cycles back)
+-- reaches different draws from the same game state and diverges. In pinned
+-- mode the harness undoes only the timer ISR's increment (entry at 0D79 with
+-- return address 06C7, value restored at its RET 0D84); draws, the 0:0692
+-- jump-table entry and all game code still run natively. Every ROM in a
+-- comparison (original, reference, candidate) gets the same treatment.
+-- Evidence (docs/audit/vblank_cost_issue52.md): main97 vs gate99 then run
+-- 322 identical logical loops and end with identical WRAM/HRAM (44d283cc).
+-- (No new top-level local: this chunk is at Lua's 200-local limit.)
+if os.getenv("ENTRY_RNG_PIN") == "1" then
+  local pinned_value = nil
+  local pin_checked = false
+  local function pin_sp()
+    local ok, r = pcall(function() return emu:readRegister("SP") end)
+    if not ok or r == nil then r = emu:readRegister("sp") end
+    return r & 0xFFFF
+  end
+  emu:setBreakpoint(function()
+    local s = pin_sp()
+    if emu:read8(s) + 256 * emu:read8(s + 1) ~= 0x06C7 then return end
+    if not pin_checked then
+      local tick = {0xF0, 0xD1, 0x3C, 0xFE, 0x64, 0x38, 0x02, 0x3E, 0x00, 0xE0, 0xD1, 0xC9}
+      for i, v in ipairs(tick) do
+        assert(emu:read8(0x0D78 + i) == v, "pinned RNG requires the native 0:0D79 tick")
+      end
+      assert(emu:read8(0x06C4) == 0xCD and emu:read8(0x06C5) == 0x79
+        and emu:read8(0x06C6) == 0x0D, "pinned RNG requires the native timer-ISR call")
+      pin_checked = true
+    end
+    pinned_value = emu:read8(0xFFD1)
+  end, 0x0D79)
+  emu:setBreakpoint(function()
+    if pinned_value ~= nil then
+      emu:write8(0xFFD1, pinned_value)
+      pinned_value = nil
+    end
+  end, 0x0D84)
+end
 -- #45: distinguish data consumption from execution at byte-shaped reference
 -- sites. FF99 is the software bank shadow, recorded explicitly, not a claim
 -- that these observations prove global unreachability or allocation safety.
@@ -266,6 +309,43 @@ if os.getenv('ENTRY_NATIVE_WARP_TRACE')=='1' then
    warpTrace:flush()
   end,pc)
  end
+end
+-- #52 logged low-health floor for the handoff's low-health Stage-2 scroll
+-- replay (ENTRY_HP_FLOOR=1), the same rule as TRANSITION_HP_FLOOR in
+-- probe_shalamar_transition.lua: if DCBB < $20 raise it to exactly $20,
+-- never write when DCBB >= $20, never lower it, log every write. The replay
+-- starts from the low-health recipe's own frame-4200 checkpoint, which that
+-- recipe already holds at or above $20; without the floor one enemy hit in
+-- the 240 scroll frames drops HP below $20 and the game correctly opens its
+-- MEDICAL auto-menu (window), which this palette/scroll check does not
+-- measure. Clamped both at frame end and immediately before the native
+-- low-health check 01:5050 (LD A,[DCBB]; CP $20) on the byte it reads.
+local entryHpFloor=os.getenv('ENTRY_HP_FLOOR')=='1'
+local entryHpFloorLog=entryHpFloor and assert(io.open(out..'/hp-floor.tsv','w')) or nil
+if entryHpFloorLog then
+ entryHpFloorLog:write('frame\tbefore\tafter\tsource\n');entryHpFloorLog:flush()
+ emu:setBreakpoint(function()
+  local hp=emu:read8(0xDCBB)
+  if hp<0x20 then
+   emu:write8(0xDCBB,0x20)
+   entryHpFloorLog:write(string.format('%d\t%02X\t20\t5050\n',n,hp));entryHpFloorLog:flush()
+  end
+ end,0x5050,1)
+ callbacks:add('frame',function()
+  local hp=wram:read8(0x1CBB)
+  if hp<0x20 then
+   wram:write8(0x1CBB,0x20)
+   entryHpFloorLog:write(string.format('%d\t%02X\t20\tframe\n',n,hp));entryHpFloorLog:flush()
+  end
+ end)
+end
+if os.getenv('ENTRY_LOOP_TRACE')=='1' then
+ -- #52 diagnostic: one row per native main-loop top (0:016C).
+ local loopTrace=assert(io.open(out..'/loop-trace.tsv','w'))
+ loopTrace:write('frame\tly\tstage\tscene\n')
+ emu:setBreakpoint(function()
+  loopTrace:write(string.format('%d\t%d\t%02X\t%02X\n',n,emu:read8(0xFF44),emu:read8(0xFFBA),wram:read8(0x1880)))
+ end,0x016C)
 end
 if os.getenv('ENTRY_WARP_AT_LOOP')=='1' then
  emu:setBreakpoint(function()

@@ -2,6 +2,19 @@
 
 This is not an organic combat, audio, or complete visual-route qualification.
 Both ROMs cold-boot independently; savestates are never retargeted.
+
+#52: the low-health boss-to-Stage2 run uses --close-auto-menu and --hp-floor.
+A faster VBlank shifts frame alignment against the frame-indexed route, so the
+boss's hit pattern differs (gated HP 109->28 by frame 838; main never below 59).
+Both ROMs run the identical recipe. The floor only raises Sara's DCBB to $20
+(the low-health band floor) when it is below $20, only from the live boss
+entry (frame 121) through the end of the run, i.e. through the Stage-2
+capture, so a post-defeat hit cannot open the native low-health auto-menu inside
+the Stage-2 check window (frames 3900-4200). It never lowers HP and never writes
+when DCBB >= $20. Every write is logged
+in hp-floor.tsv and in the transition receipt (hp_floor_writes). It touches no
+palette, attribute, cache, scene or OAM state, so the checked Shalamar
+transition and Stage-2 attribute output stay native.
 """
 import argparse
 import csv
@@ -118,6 +131,9 @@ def broken_control(rom):
             # #97 boss-card-blanking; rearm-only reversal of that child.
             lowhealth_candidate_lineage.BOSS_CARD_SHA:
                 "98378692c79357c18d307e741f00b16734fba4537584e261d970de7d96ae8dd4",
+            # #52 vblank-demo-gate; rearm-only reversal of that child.
+            lowhealth_candidate_lineage.VBLANK_GATE_SHA:
+                "59dfdc8476a75eefda724d931976cfe977919ac368613e4e2ab1aac3f22eb062",
         }[hashlib.sha256(rom).hexdigest()]
     # The experimental descendant's control retains all low-health changes:
     # revert only prelude rearm. It is not a historical played parent.
@@ -147,12 +163,27 @@ def main():
             env = os.environ.copy()
             # Do not inherit unrelated interactive probe switches.
             env = {k: v for k, v in env.items() if not k.startswith(('ENTRY_', 'TRANSITION_'))}
-            env.update(ENTRY_ROM=str(path), ENTRY_FRAMES='7200', ENTRY_RETURN_WALK='1',
+            # #52: the cold prefix runs 7500 frames (was 7200). Transitions still
+            # start from frame-7200.ss0. The faster VBlank shifts frame alignment
+            # of the frame-indexed secret route, so the gated secret boss falls at
+            # 7051 instead of 6917 and its Stage1 return edge (~7236) landed past a
+            # 7200-frame trace. The extra 300 frames only let the existing
+            # exactly-one-return-boundary check observe it; same on every ROM.
+            env.update(ENTRY_ROM=str(path), ENTRY_FRAMES='7500', ENTRY_RETURN_WALK='1',
                        ENTRY_PULSE_A='1', ENTRY_KEYS='1', ENTRY_ASSIST_RESOURCE='1',
-                       ENTRY_CONTINUOUS_SECRET='1', ENTRY_CAPTURE_EVERY='120')
+                       ENTRY_CONTINUOUS_SECRET='1', ENTRY_CAPTURE_EVERY='120',
+                       # #52 pinned-RNG mode (probe_secret_entry.lua): the
+                       # timer ISR does not advance the FFD1 RNG cursor, for
+                       # control and candidate alike, so a main loop that runs
+                       # a few scanlines earlier cannot change the secret
+                       # boss's draws. Deadline and boundary checks unchanged.
+                       ENTRY_RNG_PIN='1')
             subprocess.run([sys.executable, str(Path(__file__).with_name('run_secret_entry_probe.py')),
                             'cold', str(prefix)], cwd=ROOT, env=env, check=True)
             clean_env = {k: v for k, v in env.items() if not k.startswith(('ENTRY_', 'TRANSITION_'))}
+            # #52: every replay in this gate runs in pinned-RNG mode (transitions,
+            # repeat, low-health recipe, scroll and return replays alike).
+            clean_env['ENTRY_RNG_PIN'] = '1'
             subprocess.run([sys.executable, str(Path(__file__).with_name('run_shalamar_transition.py')),
                             '--rom', str(path), '--state', str(prefix / 'frame-7200.ss0'),
                             '--output', str(out / (name + '-transition')), '--live-boss-entry',
@@ -180,11 +211,21 @@ def main():
         low_env = {k: v for k, v in os.environ.items()
                    if not k.startswith(('ENTRY_', 'TRANSITION_'))}
         low_env['ENTRY_ONCE_HP'] = '109'
+        low_env['ENTRY_RNG_PIN'] = '1'
         low = out / 'candidate-lowhealth-transition'
         subprocess.run([sys.executable, str(Path(__file__).with_name('run_shalamar_transition.py')),
                         '--rom', str(out / 'candidate.gb'),
                         '--state', str(out / 'candidate-secret/frame-7200.ss0'),
                         '--output', str(low), '--live-boss-entry',
+                        # #52: faster VBlank shifts frame alignment, so the boss can
+                        # land enough hits to cross DCBB<$20 and open the native
+                        # auto-menu; close it with ordinary Select only if it opens.
+                        '--close-auto-menu',
+                        # #52: and keep Sara in the low-health band (DCBB >= $20) from
+                        # the live boss entry through the Stage-2 capture, so the defeat
+                        # stimulus and the checked transition/stage-2 output are reached
+                        # on both ROMs without the auto-menu opening in the check window.
+                        '--hp-floor',
                         '--defeat-frame', '1800', '--frames', '4200'],
                        cwd=ROOT, env=low_env, check=True)
         low_report = out / 'lowhealth-stage2-attributes.json'
@@ -198,7 +239,13 @@ def main():
         runtime_env = scroll_env.copy()
         report['scroll_native_runtime'] = prepare_native(out, runtime_env)
         scroll_env.update(ENTRY_ROM=str(out / 'candidate.gb'), ENTRY_FRAMES='240',
-                          ENTRY_CAPTURE_EVERY='1', ENTRY_KEYS='16',
+                          ENTRY_CAPTURE_EVERY='1', ENTRY_KEYS='16', ENTRY_RNG_PIN='1',
+                          # #52: extend the low-health recipe's logged $20 HP
+                          # floor through this replay. Below $20 the game
+                          # correctly opens its MEDICAL auto-menu, which is not
+                          # what this palette/scroll check measures; the
+                          # palette and scroll assertions are unchanged.
+                          ENTRY_HP_FLOOR='1',
                           ENTRY_NATIVE_TAP=runtime_env['LD_PRELOAD'])
         capture_id = Path(report['scroll_native_runtime']['capture_directory']).name
         scroll = out / ('candidate-lowhealth-scroll-' + capture_id)
@@ -214,7 +261,8 @@ def main():
         boundary_env = {k: v for k, v in os.environ.items()
                         if not k.startswith(('ENTRY_', 'TRANSITION_'))}
         boundary_env.update(ENTRY_ROM=str(out / 'candidate.gb'), ENTRY_FRAMES='240',
-                            ENTRY_CAPTURE_EVERY='1', ENTRY_KEYS='1', ENTRY_PULSE_A='1')
+                            ENTRY_CAPTURE_EVERY='1', ENTRY_KEYS='1', ENTRY_PULSE_A='1',
+                            ENTRY_RNG_PIN='1')
         boundary = out / 'candidate-return'
         return_state, report['return_checkpoint_selection'] = select_return_checkpoint(
             out / 'candidate-secret', rom)

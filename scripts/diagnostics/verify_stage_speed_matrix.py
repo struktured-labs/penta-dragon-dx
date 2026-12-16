@@ -17,6 +17,9 @@ import time
 
 ROOT = Path(__file__).resolve().parents[2]
 PROBE = ROOT / "scripts/diagnostics/probe_stage_speed.lua"
+# #52 RNG mode for every capture of this run ("native" or "pinned"; see
+# probe_stage_speed.lua). Set from --rng-mode in main().
+RNG_MODE = "native"
 DEFAULT_ORIGINAL = ROOT / "rom/Penta Dragon (J).gb"
 DEFAULT_DX = ROOT / "rom/working/penta_dragon_dx_FIXED.gb"
 
@@ -928,6 +931,9 @@ def run_one(
             "STAGE_SPEED_COMPILER_END": str(compiler_end),
             "STAGE_SPEED_TRACE_ADDRS": trace_addrs,
             "STAGE_SPEED_STAGE1_DECIDER_MODE": stage1_decider_mode,
+            # #52: always assigned so a stale caller environment cannot
+            # switch the RNG mode without it being recorded in the receipt.
+            "STAGE_SPEED_RNG_PIN": "1" if RNG_MODE == "pinned" else "0",
         }
     )
     if dump_metatile_state:
@@ -1118,6 +1124,11 @@ def main() -> int:
         ),
     )
     parser.add_argument("--timeout", type=float, default=45.0)
+    parser.add_argument(
+        "--rng-mode", choices=("native", "pinned"), default="native",
+        help="#52: pinned undoes the timer ISR's FFD1 (RNG cursor) increment "
+             "for every ROM so frame-phase differences cannot change draws",
+    )
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     start_policy = os.environ.get("STAGE_SPEED_START_POLICY", "stable-120-frames")
@@ -1133,6 +1144,8 @@ def main() -> int:
         parser.error(str(error))
     if not args.mgba:
         parser.error("mgba-qt was not found")
+    global RNG_MODE
+    RNG_MODE = args.rng_mode
     if args.frames <= 0 or args.timeout <= 0:
         parser.error("frames and timeout must be positive")
     if args.tolerance < 0 or args.tolerance >= 1:
@@ -1205,6 +1218,7 @@ def main() -> int:
         "targets_ffba": list(args.targets),
         "stages": [target + 1 for target in args.targets],
         "input_mode": args.input_mode,
+        "rng_mode": args.rng_mode,
         "frames": args.frames,
         "health_assistance": args.health,
         "atomic_addr": args.atomic_addr,

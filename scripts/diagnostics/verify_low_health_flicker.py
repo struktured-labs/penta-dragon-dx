@@ -130,9 +130,9 @@ def publication_route_profile(rom_bytes: bytes) -> str:
 
 def compiler_mapper_sample(row: dict) -> bool:
     return all(row.get(key) == value for key, value in {
-        "pc": "09C0", "cpu_a": "01", "stack_return": "4324",
+        "cpu_a": "01", "stack_return": "4324",
         "rom_bank": "01", "wram_bank": "03",
-    }.items())
+    }.items()) and row.get("pc") in ("09C0", "09C3")
 
 
 def publication_routes_exact(counts: dict, profile: str) -> bool:
@@ -1078,8 +1078,7 @@ def main() -> int:
                         or (bulk_compiler_profile(rom_bytes) == "r426-bulk-v1"
                             and row.get("rom_bank") == "1E"
                             and 0x6D00 <= int(row["pc"], 16) < 0x7890)
-                        or (bulk_compiler_profile(rom_bytes) == "r426-bulk-v1"
-                            and compiler_mapper_sample(row))
+                        or compiler_mapper_sample(row)
                     )
                 )
                 for row in compiler_unreadable

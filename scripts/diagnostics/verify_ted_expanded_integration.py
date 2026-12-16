@@ -323,6 +323,9 @@ def main() -> int:
         tip = rom
         if hashlib.sha256(tip).hexdigest() == boss_card.CANDIDATE:
             tip = boss_card.reconstruct_parent(tip)
+        import build_vblank_demo_gate as vblank_gate
+        if hashlib.sha256(tip).hexdigest() == vblank_gate.CANDIDATE:
+            tip = vblank_gate.reconstruct_parent(tip)
         if hashlib.sha256(tip).hexdigest() == font_guard.CANDIDATE:
             tip = font_guard.reconstruct_parent(tip)
         if hashlib.sha256(tip).hexdigest() == cave_lut.CANDIDATE:
