@@ -29,6 +29,8 @@ def main():
  p.add_argument('--native-event-entry',action='store_true',help='inject only native event29 at the live dispatcher; preserve gameplay palette/transition state')
  p.add_argument('--live-boss-entry',action='store_true',help='call native1A2B once from a live016C loop; retain existing scene/cache/palette state')
  p.add_argument('--keys',type=int,default=1)
+ p.add_argument('--hp-floor',action='store_true',help='#52: from live entry (frame121) through the end of the run (Stage-2 capture), raise DCBB to $20 only when it is below $20, at frame end and immediately before the native 01:5050 low-health check; every write is logged in hp-floor.tsv and the receipt')
+ p.add_argument('--close-auto-menu',action='store_true',help='#52: only when the native low-health auto-menu loop (0:1D8B) executes, release keys 6 frames then a six-frame Select pulse')
  p.add_argument('--close-menu-frame',type=int,help='optional six-frame Select pulse before defeat; ordinary input for native low-health auto-menu')
  a=p.parse_args(); out=a.output.resolve()
  if a.defeat_frame<1 or a.frames<a.defeat_frame+2220: p.error('require defeat stimulus and complete 2220-frame transition tail')
@@ -54,6 +56,14 @@ def main():
    ENTRY_CAPTURE_EVERY='30',ENTRY_KEYS=str(a.keys),ENTRY_PULSE_A='1',ENTRY_AUDIO_ENABLED='1',
    SECRET_REPLAY_PROBE=str(out/'replay.lua'),QT_QPA_PLATFORM='offscreen',SDL_AUDIODRIVER='dummy')
  env.pop('TRANSITION_CLOSE_MENU_FRAME',None)
+ env.pop('TRANSITION_CLOSE_AUTO_MENU',None)
+ env.pop('TRANSITION_HP_FLOOR',None)
+ if a.hp_floor:
+  env['TRANSITION_HP_FLOOR']='1'
+  report['assistance']+='; low-health floor: frames121..end (through the Stage-2 capture) raise DCBB to $20 only when below $20, logged'
+ if a.close_auto_menu:
+  env['TRANSITION_CLOSE_AUTO_MENU']='1'
+  report['assistance']+='; on detected native auto-menu loop only: 6-frame release then 6-frame Select; no menu memory writes'
  if a.close_menu_frame is not None:
   env['TRANSITION_CLOSE_MENU_FRAME']=str(a.close_menu_frame)
   report['assistance']+=f'; ordinary six-frame Select pulse at{a.close_menu_frame}; no menu memory writes'
@@ -89,6 +99,8 @@ def main():
   report['complete']=report['complete'] and any(r['score_poll']=='1' for r in rows) and any(r['stage']=='01' for r in rows)
   if a.native_event_entry:report['complete']=report['complete'] and '13F4_EVENT29' in (out/'score-edges.tsv').read_text()
   if a.live_boss_entry:report['complete']=report['complete'] and '016C_CALL1A2B' in (out/'score-edges.tsv').read_text()
+  if a.hp_floor:
+   report['hp_floor_writes']=[dict(frame=int(r['frame']),before=r['before'],after=r['after'],source=r['source']) for r in csv.DictReader((out/'hp-floor.tsv').open(),delimiter='\t')]
   if not report['complete']: raise RuntimeError('incomplete replay; inspect emulator.log')
  except Exception as error:
   report['error']=str(error)

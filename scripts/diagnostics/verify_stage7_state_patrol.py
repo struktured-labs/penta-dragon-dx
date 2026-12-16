@@ -58,9 +58,21 @@ STATE_PROBE = ROOT / "scripts/diagnostics/probe_stage7_state_patrol.lua"
 ORIGINAL = ROOT / "rom/Penta Dragon (J).gb"
 HEADER = [
     "ordinal", "loop", "frame", "consumed", "planned",
-    "half_cycles", "room", "x", "y",
+    "half_cycles", "room", "x", "y", "ly",
 ]
-DECIMAL_FIELDS = {"ordinal", "loop", "frame", "half_cycles", "x", "y"}
+DECIMAL_FIELDS = {"ordinal", "loop", "frame", "half_cycles", "x", "y", "ly"}
+# #52 parity-wait duplicates. The native $0ABB frame-parity wait can pass the
+# join twice inside one main-loop iteration. When the first pass lands in the
+# last scanlines before VBlank and the second just after it, the probe's
+# rendered-frame counter has advanced in between, so the duplicate row
+# differs in frame (+1) and LY only. Such a VBlank-straddle duplicate is
+# accepted; every other field (input, planned input, half-cycles, room, X,
+# Y) must still match exactly, and any other difference still fails.
+STRADDLE_FIRST_MIN_LY = 136
+STRADDLE_MAX_LINES = 24
+SCANLINES = 154
+# #52 RNG mode passed to every capture (see probe_stage_speed.lua).
+RNG_MODE = "native"
 HEX_FIELDS = {"consumed", "planned", "room"}
 EXPECTED_SETTLED_Y = 1648
 MAX_UNCONTESTED_LOOP_DELTA = 20
@@ -99,22 +111,48 @@ def normalize_rows(
     )
     logical: list[dict[str, int]] = []
     duplicates = 0
+    straddles = 0
     for row in rows:
         if logical and row["loop"] == logical[-1]["loop"]:
-            current = {key: value for key, value in row.items() if key != "ordinal"}
+            # "ly" is diagnostic only for ordinary (same-frame) duplicates.
+            current = {key: value for key, value in row.items()
+                       if key not in ("ordinal", "ly")}
             previous = {
                 key: value for key, value in logical[-1].items()
-                if key != "ordinal"
+                if key not in ("ordinal", "ly")
             }
-            require(
-                current == previous,
-                f"{label}: disagreeing duplicate at loop {row['loop']}",
-            )
+            if current != previous:
+                require(
+                    is_vblank_straddle_duplicate(logical[-1], row),
+                    f"{label}: disagreeing duplicate at loop {row['loop']}",
+                )
+                straddles += 1
             duplicates += 1
             continue
         logical.append(row)
     validate_rows(logical, expected_hits, label)
+    STRADDLE_COUNTS[label] = straddles
     return logical, duplicates
+
+
+STRADDLE_COUNTS: dict[str, int] = {}
+
+
+def is_vblank_straddle_duplicate(
+    previous: dict[str, int], current: dict[str, int]
+) -> bool:
+    """True only for a parity-wait duplicate split by the VBlank boundary."""
+    if set(previous) != set(current):
+        return False
+    differing = {key for key in current
+                 if key != "ordinal" and current[key] != previous[key]}
+    if not differing <= {"frame", "ly"}:
+        return False
+    return (
+        current["frame"] == previous["frame"] + 1
+        and previous["ly"] >= STRADDLE_FIRST_MIN_LY
+        and (current["ly"] - previous["ly"]) % SCANLINES <= STRADDLE_MAX_LINES
+    )
 
 
 def validate_rows(rows: list[dict[str, int]], expected_hits: int, label: str) -> None:
@@ -217,6 +255,7 @@ def parse_trace(path: Path, result_path: Path) -> dict[str, Any]:
         "owned_logical_row_count": len(logical),
         "missing_input_join_loop_count": expected_hits - len(logical),
         "duplicate_observation_count": duplicates,
+        "vblank_straddle_duplicate_count": STRADDLE_COUNTS.get(str(path), 0),
         "ignored_post_receipt_row_count": len(trailing),
         "canonical_sha256": hashlib.sha256(canonical).hexdigest(),
         "rows": logical,
@@ -476,6 +515,7 @@ def run_capture(
         "--accepted-slow-stage", "7=0.92",
         "--output", str(capture),
         "--timeout", str(timeout),
+        "--rng-mode", RNG_MODE,
     ]
     environment = os.environ.copy()
     environment["STAGE7_STATE_PATROL_BASE_PROBE"] = str(BASE_PROBE)
@@ -721,10 +761,16 @@ def main() -> int:
     parser.add_argument("--maximum-settle-half-cycle", type=int, default=24)
     parser.add_argument("--minimum-measured-half-cycles", type=int, default=20)
     parser.add_argument("--timeout", type=float, default=45.0)
+    parser.add_argument(
+        "--rng-mode", choices=("native", "pinned"), default="native",
+        help="#52: pinned undoes the timer ISR's FFD1 increment in every capture",
+    )
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     candidate = args.candidate.resolve()
     original = args.original.resolve()
+    global RNG_MODE
+    RNG_MODE = args.rng_mode
     output = args.output.resolve()
     require(candidate.is_file(), f"candidate ROM missing: {candidate}")
     require(original.is_file(), f"original ROM missing: {original}")
@@ -811,6 +857,7 @@ def main() -> int:
     passed = metric["strict_target_met"] and identities_unchanged
 
     receipt = {
+        "rng_mode": RNG_MODE,
         "schema": SCHEMA,
         "status": "PASS" if passed else "FAIL",
         "candidate_sha256": initial_hashes["candidate"],

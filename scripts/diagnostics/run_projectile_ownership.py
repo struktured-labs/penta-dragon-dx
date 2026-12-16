@@ -12,7 +12,7 @@ import zlib
 
 ROOT=Path(__file__).resolve().parents[2]
 HOST=Path('/home/struktured/projects/penta-dragon-dx').resolve()
-sys.path.insert(0,str(HOST/'scripts/diagnostics'))
+sys.path.insert(0,str(ROOT/'scripts/diagnostics'))
 from normalize_mgba_state_pc import png_chunks
 from runtime_tools import emulator_runtime_snapshot, reject_known_broken_cgb_runtime
 
@@ -30,7 +30,7 @@ def main():
  os.environ['LD_LIBRARY_PATH']=str(HOST/'tmp/mgba-cgb-latches-r454/build')
  runtime=emulator_runtime_snapshot();reject_known_broken_cgb_runtime(runtime)
  inputs={'rom':a.rom,'state':a.state,'probe':Path(__file__).with_name('probe_projectile_ownership.lua'),
-         'runner':Path(__file__),'guard':HOST/'scripts/mgba-qt-singleflight'}
+         'runner':Path(__file__),'guard':ROOT/'scripts/mgba-qt-singleflight'}
  report=dict(diagnostic_only=True,complete=False,runtime=runtime,
   inputs={k:identity(v) for k,v in inputs.items()},runs=[],
   assistance='FFC0 requested weapon each frame; no other memory writes. Not a native pickup reproduction.')
@@ -46,7 +46,7 @@ def main():
    with (folder/'emulator.log').open('w') as log:
     result=subprocess.run([str(inputs['guard']),'--fastforward','-t',str(folder/'identity.ss0'),
      '--script',str(folder/'probe.lua'),str(folder/'candidate.gb')],
-     cwd=HOST,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=30)
+     cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=30)
    record=dict(power=power,status=result.returncode,wall_seconds=time.monotonic()-start,
     artifacts={f.name:identity(f) for f in folder.iterdir() if f.is_file()})
    report['runs'].append(record)
@@ -56,7 +56,7 @@ def main():
   report['complete']=True
  except Exception as error:
   report['error']=str(error)
-  subprocess.run([str(HOST/'scripts/check_emulator_processes.sh')],check=False)
+  subprocess.run([str(ROOT/'scripts/check_emulator_processes.sh')],check=False)
   raise
  finally:
   (out/'receipt.json').write_text(json.dumps(report,indent=2)+'\n')

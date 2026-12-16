@@ -10,7 +10,7 @@ import time
 
 ROOT=Path(__file__).resolve().parents[2]
 HOST=Path('/home/struktured/projects/penta-dragon-dx').resolve()
-GUARD=HOST/'scripts/mgba-qt-singleflight'
+GUARD=ROOT/'scripts/mgba-qt-singleflight'
 PROBE=Path(__file__).with_name('probe_stage_integrity.lua')
 
 
@@ -42,7 +42,7 @@ def main():
     started=time.monotonic()
     with (out/'emulator.log').open('w') as log:
         child=subprocess.Popen([str(GUARD),'--fastforward','--script',str(probe),str(rom)],
-                               cwd=HOST,env=env,stdout=log,stderr=subprocess.STDOUT)
+                               cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT)
         try:
             while child.poll() is None:
                 if Path(str(prefix)+'.done').exists():
@@ -60,7 +60,7 @@ def main():
     receipt.update(returncode=child.returncode,wall_seconds=time.monotonic()-started,
                    artifacts={f.name:digest(f) for f in out.iterdir() if f.is_file()})
     (out/'receipt.json').write_text(json.dumps(receipt,indent=2)+'\n')
-    subprocess.run([str(HOST/'scripts/check_emulator_processes.sh')],check=True)
+    subprocess.run([str(ROOT/'scripts/check_emulator_processes.sh')],check=True)
     print(json.dumps(dict(complete=receipt['complete'],output=str(out))))
     return 0 if receipt['complete'] else 1
 

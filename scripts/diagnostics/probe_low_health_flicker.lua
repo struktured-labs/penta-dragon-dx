@@ -1531,6 +1531,12 @@ callbacks:add("frame", function()
     os.getenv("LOW_HEALTH_BULK_COMPILER") == "r426-bulk-v1"
     and pc == 0x09C0 and cpu_a == 1 and stack_return == 0x4324
     and emu:read8(0xFF99) == 1 and (emu:read8(0xFF70) & 7) == 3)
+  -- #52: the same bank-1 compiler route's mapper helper (0:09BE-09C3, entered
+  -- from 01:4324 while SVBK=3) can be sampled at its RET as well as at the
+  -- ROM-bank write. D880/DD06 then read private WRAM bank 3, not live state.
+  compiler_unreadable = compiler_unreadable or (
+    (pc == 0x09C0 or pc == 0x09C3) and cpu_a == 1 and stack_return == 0x4324
+    and emu:read8(0xFF99) == 1 and (emu:read8(0xFF70) & 7) == 3)
   local handle = assert(io.open(OUT .. ".frames.tsv", "a"))
   handle:write(string.format(
     "%d\t%d\t%s\t%04X\t%02X\t%d\t%d\t%02X\t%02X\t%02X\t%02X\t%02X\t%02X\t%02X\t%02X\t%s\t%s\t%02X\t%02X\t%02X\t%02X\t%02X\t%02X\t%02X\t%02X\t%02X\t%02X" ..

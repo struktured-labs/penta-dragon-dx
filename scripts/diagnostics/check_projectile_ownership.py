@@ -7,7 +7,7 @@ from pathlib import Path
 import sys
 import zlib
 
-sys.path.insert(0,'/home/struktured/projects/penta-dragon-dx/scripts/diagnostics')
+sys.path.insert(0,str(Path(__file__).resolve().parent))
 from normalize_mgba_state_pc import png_chunks
 
 def assess(before,after,power):

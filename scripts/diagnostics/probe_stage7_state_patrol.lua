@@ -32,7 +32,7 @@ source, count = source:gsub(
     return [[
   local WORLD_RANGES = {{0xD800, 0x100}, {0xDC00, 0x100}, {0xFFCB, 1}, {0xFFD4, 2}}
   local coordinate = assert(io.open(OUT .. '.coordinate.tsv', 'w'))
-  coordinate:write('ordinal\tloop\tframe\tconsumed\tplanned\thalf_cycles\troom\tx\ty\n')
+  coordinate:write('ordinal\tloop\tframe\tconsumed\tplanned\thalf_cycles\troom\tx\ty\tly\n')
   local consumed_count = 0
   local planned_keys = 0
   local direction = KEY_RIGHT
@@ -56,6 +56,49 @@ source, count = source:gsub(
   end
   local last_consumed_loop = -1
   local last_consumed_keys = -1
+  -- #52 timer-aligned RNG cursor. FFD1 is the RNG cursor: random() at 0:0D5D
+  -- post-increments it and the timer ISR (0:0050 -> 0:0D79) increments it on
+  -- every free-running timer tick, so each draw depends on how many ticks
+  -- precede it. Injecting the seed at the play join alone lets a ROM whose
+  -- main loop runs a few lines earlier or later land on the other side of a
+  -- tick (one cursor step apart for the whole run). The timer runs on the
+  -- same free-running grid in every ROM, so the seed is (re)written at a
+  -- fixed point of that grid: on entry to the first timer interrupt at or
+  -- after scanline RNG_ALIGN_LY of the join frame (or any later timer
+  -- interrupt if the join itself is later), i.e. before that ISR increments
+  -- it. RNG_ALIGN_LY = 20 is where the stock-cycle main loop (main/original
+  -- reference) reaches the join, so the reference ROMs keep exactly the
+  -- cursor phase the unaligned harness gave them, and a ROM whose main loop
+  -- reaches the join earlier cannot pick up a tick the reference never saw.
+  -- The join still writes the seed (the equal-start world image is
+  -- unchanged); no RNG draw may happen in between (asserted), and the point
+  -- used is logged to <output>.rng-align.tsv.
+  local RNG_ALIGN_LY = 20
+  local rng_align = {join_frame = nil, join_ly = nil, done = false, draws = 0}
+  local rng_hooked = emu:read8(0x0D62) == 0xF0 and emu:read8(0x0D63) == 0xD1
+    and emu:read8(0x0D79) == 0xF0 and emu:read8(0x0D7A) == 0xD1
+  if world_image then
+    assert(rng_hooked, 'timer-aligned RNG cursor requires the native 0D5D/0D79 cursor')
+    emu:setBreakpoint(function()
+      if rng_align.join_frame and not rng_align.done then
+        rng_align.draws = rng_align.draws + 1
+      end
+    end, 0x0D62)
+    emu:setBreakpoint(function()
+      if rng_align.done or not rng_align.join_frame then return end
+      local frame = emu:currentFrame()
+      if frame < rng_align.join_frame then return end
+      if frame == rng_align.join_frame and emu:read8(0xFF44) < RNG_ALIGN_LY then return end
+      assert(rng_align.draws == 0, 'RNG draw before the timer-aligned seed point')
+      emu:write8(0xFFD1, world_seed)
+      rng_align.done = true
+      local log = assert(io.open(OUT .. '.rng-align.tsv', 'w'))
+      log:write('join_frame\tjoin_ly\talign_frame\talign_ly\tseed\n')
+      log:write(string.format('%d\t%d\t%d\t%d\t%d\n', rng_align.join_frame,
+        rng_align.join_ly, emu:currentFrame(), emu:read8(0xFF44), world_seed))
+      log:close()
+    end, 0x0050)
+  end
   emu:setBreakpoint(function()
     if phase == 'sync' then
       if world_image then
@@ -72,6 +115,8 @@ source, count = source:gsub(
         end
         assert(offset == #world_image + 1, 'world image size mismatch')
         emu:write8(0xFFD1, world_seed)
+        rng_align.join_frame = emu:currentFrame()
+        rng_align.join_ly = emu:read8(0xFF44)
       end
       local dump = assert(io.open(OUT .. '.world.bin', 'wb'))
       for _, range in ipairs(WORLD_RANGES) do
@@ -130,9 +175,9 @@ source, count = source:gsub(
     planned_keys = direction
     emu:setKeys(planned_keys)
     coordinate:write(string.format(
-      '%d\t%d\t%d\t%02X\t%02X\t%d\t%02X\t%d\t%d\n',
+      '%d\t%d\t%d\t%02X\t%02X\t%d\t%02X\t%d\t%d\t%d\n',
       consumed_count, main_loop_hits, play_frames, keys, planned_keys,
-      half_cycles, emu:read8(0xFFBD), world_x, world_y))
+      half_cycles, emu:read8(0xFFBD), world_x, world_y, emu:read8(0xFF44)))
     coordinate:flush()
   end, 0x0ABB)
   -- The two stock entries publish H

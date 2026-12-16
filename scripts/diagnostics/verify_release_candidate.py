@@ -435,6 +435,8 @@ def build_gates(
                 "0,1,2,3,4,5",
                 "--input-mode",
                 "right",
+                "--rng-mode",
+                "pinned",
                 "--frames",
                 "2800",
                 "--tolerance",
@@ -457,6 +459,8 @@ def build_gates(
             script(
                 "scripts/diagnostics/verify_stage7_state_patrol.py",
                 r,
+                "--rng-mode",
+                "pinned",
                 "--frames",
                 "4000",
                 "--tolerance",
