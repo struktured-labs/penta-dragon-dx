@@ -214,3 +214,68 @@ What closes it is skipping work that repeats the previous frame:
        window. LY is already 90..93 at 7464, and the helper re-reads LY about 150T
        later, so Z needs LY to reach 94 within that window.
   3. Then run the attract identity runs (JP+EN), the gameplay probe and the suite.
+
+
+## Round 3 (Dec 16, 2026, 00:55-01:25 ET)
+### LY proof: fails. The Z return is reachable during the demo
+probe_ly_window.lua records breakpoint histograms at 0D:7464 and 19:6C8E (the
+helper's LY read), with the C4 request bits and DD09. Main 83b68f34, idle 9000f:
+- 7464 is entered at LY 144 on 6634 frames, but also at LY 145-152 and at LY 0-29
+  (the second pass through 7462->7464 and late ISR starts).
+- At the helper's LY read with req=$40 and DD09=1 (demo): LY 145: 496, 146: 15,
+  147: 4, **148: 1**.
+- So once in the attract run the helper sees LY&$FC=$94 and returns Z. Path D's Z
+  case is real, and an 8T or 4T surplus there would change attract timing. It has to
+  be exact.
+- Scripted game: req=$40 with DD09=0 reaches LY 148 15 times. P2's F path already
+  checks LY < $93, so it falls back to the helper there.
+
+### Exact-cycle gate: solved on paper with an HL pointer instead of DE
+- Rewrite 0:06D5..06DB, which currently reads NOP NOP NOP / LD HL,$FFD4 / INC (HL)
+  (7 bytes, 36T), as LD HL,$FFD4 / INC (HL) / LD HL,$DD09 (7 bytes, 36T). The cost is
+  the same and FFD4 is still incremented. After this, HL holds DD09 instead of FFD4
+  (liveness for H/L is still to be checked with live2.py).
+- DD09 is only ever written as 0 or 1 (00:0169, 00:39C4, 01:4173). With A =
+  C4&$60, which is $20, $40 or $60, the sequence ADD A,(HL) / CP $40 gives Z only for
+  a $40 request with DD09=0, the fast path F.
+- The $20/$60 requests and the demo $40 request become one shared path CD, so the
+  earlier separate C and D paths merge:
+  - New body at 0D:76EE (19 bytes, 76EE..7700): LD A,(D880) / DEC A / JR Z,A1 /
+    LDH A,(C4) / AND $60 / JP Z,6F1D / ADD A,(HL) / CP $40 / JP NZ,CD.
+  - Paths A and B are unchanged instructions.
+  - CD overhead is 8+8+16 = 32. After the helper, the inlined tail recovers 32 (Z)
+    and 48 (NZ).
+  - CD tail (13 bytes, anywhere in bank 13): LD A,$19 / CALL $0847 / JP Z,$6F1D /
+    INC HL / DEC HL / JP $7703.
+    - Z: 16 = 48 - 32. Exact.
+    - NZ: 12 + 16 + 16 = 44 = 76 - 32. Exact.
+    - INC/DEC HL leaves HL unchanged and does not touch flags.
+  - F: LDH A,(44) / CP $93 / JR C,$7703, then falls into A1 (the original
+    LD A,$19 / CALL $0847 / JP $7485 tail). It is not cycle-critical.
+- Byte budget:
+  - Needs 0x7701 JR F (2 bytes), plus F+A1 (14 contiguous bytes in JR range of
+    76F2/7701), plus the CD tail (13 bytes, JP-reachable).
+  - Known dead bytes: 0D:76B4..76C0 (13 bytes after moving the 76AE helper to 76A8,
+    as P2 does) and 0D:7720..7722 (3 bytes).
+  - So **F+A1 is one byte short**, and CD still needs a 13-byte home.
+  - 0D:7470..7473 (4 bytes, dead after the unconditional JP at 746D) is too small.
+
+### Coverage watch (to find real free space)
+- probe_bank13_coverage.lua does first-hit exec breakpoints plus read watchpoints.
+  Over the whole bank (about 32K hooks) it exited immediately three times with an
+  empty log. That points to a hook-count limit or watchpoint API failure in this mGBA
+  build.
+- A narrowed run over 0D:7600..77FF, which logs errors, is queued as
+  tmp/i52/batch6.sh. It finds untouched bytes in JR range.
+- The build scripts have no central free-space allocator. build_v302_title_fix.py
+  and build_title_nightfall_port.py explicitly warn that zero runs are not proof of
+  free space. Bank $30 (#94) and bank 24 (r443) are DX-added empty banks, but bank-13
+  code cannot run there without a trampoline, which adds cycles on paths A/B/CD.
+
+### Remaining to ship
+1. Get 13+14 bytes of proven-dead bank-13 space. Use the 7600..77FF coverage if it
+   shows untouched spans. Otherwise relocate a cold bank-13 routine that runs only at
+   stage entry and is never hit during attract (the coverage confirms which) behind
+   the 0061 far call into bank $30.
+2. Run the HL liveness check with live2.py on H/L.
+3. Build, then run the attract identity runs (JP+EN), the gameplay probe and the suite.
