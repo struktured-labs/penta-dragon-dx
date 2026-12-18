@@ -195,7 +195,7 @@ def build(output, presentation=False, arena_alias=False, arena_completion_safe=F
           stage1_bronze_spike=False, arena_select_latch=False,
           cave_bonus_attribute_lut=False, menu_font_map_guard=False,
           boss_card_blanking=False,
-          vblank_demo_gate=False):
+          vblank_demo_gate=False, menu_close_attr=False):
     if menu_open_map_hold and not transition_palette_blanking:
         raise ValueError('menu-open map hold requires the transition-palette-blanking chain')
     if death_fade_white and not menu_open_map_hold:
@@ -214,6 +214,8 @@ def build(output, presentation=False, arena_alias=False, arena_completion_safe=F
         raise ValueError('boss card blanking requires the menu-font-map-guard chain')
     if vblank_demo_gate and not boss_card_blanking:
         raise ValueError('vblank demo gate requires the boss-card-blanking chain')
+    if menu_close_attr and not vblank_demo_gate:
+        raise ValueError('menu close attribute repair requires the vblank-demo-gate chain')
     if transition_palette_blanking and not soft_reset_cold_init:
         raise ValueError('transition palette blanking requires the soft-reset cold-init chain')
     if soft_reset_cold_init and not native_stage_records:
@@ -502,6 +504,15 @@ def build(output, presentation=False, arena_alias=False, arena_completion_safe=F
                             builder=str(Path(vblank_gate.__file__).resolve()),
                             builder_sha256=digest(Path(vblank_gate.__file__).read_bytes())))
         parent = result
+    if menu_close_attr:
+        # Track B: repaint the window attribute rows the item menu clobbered, at menu close.
+        import build_menu_close_attr as menu_close
+        result = menu_close.build(parent, stock)
+        records.append(dict(name='menu-close-attr', parent_sha256=digest(parent),
+                            candidate_sha256=digest(result),
+                            builder=str(Path(menu_close.__file__).resolve()),
+                            builder_sha256=digest(Path(menu_close.__file__).read_bytes())))
+        parent = result
     if source.read_bytes() != source_bytes:
         raise ValueError('palette source changed during construction')
     (output / 'candidate.gb').write_bytes(parent)
@@ -548,6 +559,7 @@ def build(output, presentation=False, arena_alias=False, arena_completion_safe=F
     receipt['menu_font_map_guard'] = menu_font_map_guard
     receipt['boss_card_blanking'] = boss_card_blanking
     receipt['vblank_demo_gate'] = vblank_demo_gate
+    receipt['menu_close_attr'] = menu_close_attr
     if release_lock:
         # #34 is closed by the arena-select-latch stage (the old select buffer stays out).
         receipt['deferred_issues'] = [] if arena_select_latch else [34]
@@ -633,6 +645,8 @@ if __name__ == '__main__':
                         help='requires --menu-font-map-guard; bonus-exit BOSS ?? card load hidden behind black CGB palettes (#97)')
     parser.add_argument('--vblank-demo-gate', action='store_true',
                         help='requires --boss-card-blanking; exact-cycle demo-gated VBlank fast path (#52)')
+    parser.add_argument('--menu-close-attr', action='store_true',
+                        help='requires --vblank-demo-gate; repaint menu-clobbered window attribute rows at menu close')
     args = parser.parse_args()
     print(json.dumps(build(args.output, presentation=args.presentation, arena_alias=args.arena_alias,
                            arena_completion_safe=args.arena_completion_safe,
@@ -659,4 +673,5 @@ if __name__ == '__main__':
                            cave_bonus_attribute_lut=args.cave_bonus_attribute_lut,
                            menu_font_map_guard=args.menu_font_map_guard,
                            boss_card_blanking=args.boss_card_blanking,
-                           vblank_demo_gate=args.vblank_demo_gate), indent=2))
+                           vblank_demo_gate=args.vblank_demo_gate,
+                           menu_close_attr=args.menu_close_attr), indent=2))
