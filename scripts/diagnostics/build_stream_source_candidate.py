@@ -103,6 +103,7 @@ FLAGS = {
     "menu_font_map_guard": True,
     "boss_card_blanking": True,
     "vblank_demo_gate": True,
+    "menu_close_attr": True,
 }
 CONTRACT = {
     "schema": "penta-stream-release-lock-original-source-build-v11",
@@ -130,7 +131,7 @@ CONTRACT = {
         "menu-open-map-hold", "death-fade-white", "menu-frame-reinstall",
         "stage1-bronze-spike", "arena-select-latch",
         "cave-bonus-attribute-lut", "menu-font-map-guard", "boss-card-blanking",
-        "vblank-demo-gate",
+        "vblank-demo-gate", "menu-close-attr",
     ],
     "historical_evidence_consumed": False,
     "retained_candidate_roms_read": False,
@@ -139,7 +140,7 @@ CONTRACT = {
     "release_qualification": False,
     "deferred_issues": [],
     "candidate_sha256": (
-        "2a49dcb31a37cf7b1b39e9254b24e134cb3a9f32c60e6a84e68dacdfd9050370"
+        "89ce5a8239448797e2ebe135f4c31c5a4457afe00316b2b3cf721043c51150eb"
     ),
 }
 RECEIPT_KEYS = set(CONTRACT) | {
@@ -248,7 +249,7 @@ def verify_receipt(path: Path, expected_rom: bytes, palette: Path = DEFAULT_PALE
                     "menu_open_map_hold", "death_fade_white", "menu_frame_reinstall",
                     "stage1_bronze_spike", "arena_select_latch",
                     "cave_bonus_attribute_lut", "menu_font_map_guard", "boss_card_blanking",
-                    "vblank_demo_gate"):
+                    "vblank_demo_gate", "menu_close_attr"):
             name = key
         else:
             name = key if key.startswith("experimental_") else "experimental_" + key

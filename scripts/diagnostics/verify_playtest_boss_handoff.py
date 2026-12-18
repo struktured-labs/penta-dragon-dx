@@ -134,6 +134,9 @@ def broken_control(rom):
             # #52 vblank-demo-gate; rearm-only reversal of that child.
             lowhealth_candidate_lineage.VBLANK_GATE_SHA:
                 "59dfdc8476a75eefda724d931976cfe977919ac368613e4e2ab1aac3f22eb062",
+            # Track B menu-close-attr; rearm-only reversal of that child.
+            lowhealth_candidate_lineage.MENU_CLOSE_SHA:
+                "a9d976ae86c3bee39b7f8d5c6748a4b9db04618f7273f18a897fa69183bf5878",
         }[hashlib.sha256(rom).hexdigest()]
     # The experimental descendant's control retains all low-health changes:
     # revert only prelude rearm. It is not a historical played parent.
