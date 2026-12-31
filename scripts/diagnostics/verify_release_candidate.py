@@ -1648,13 +1648,21 @@ def build_gates(
     # Track B: the stage-2 button-only Select menu-close repro (playtest handoff frame-3660,
     # produced by the playtest_secret_boss_handoff gate above) shows no stale menu
     # attributes after the menu closes; the exact parent is the negative control.
-    if candidate_sha256 == lowhealth_candidate_lineage.MENU_CLOSE_SHA:
+    if candidate_sha256 in (lowhealth_candidate_lineage.MENU_CLOSE_SHA,
+                            lowhealth_candidate_lineage.TITLE_EXIT_SHA):
         gates.append(Gate(
             "menu_close_attr_repro",
             script("scripts/diagnostics/verify_menu_close_attr.py", r,
                    "--state", str(artifacts / "playtest-boss-handoff/candidate-lowhealth-transition/frame-3660.ss0"),
                    "--output", str(artifacts / "menu-close-attr")),
             240,
+        ))
+    if candidate_sha256 == lowhealth_candidate_lineage.TITLE_EXIT_SHA:
+        gates.append(Gate(
+            "title_exit_palettes",
+            script("scripts/diagnostics/verify_title_exit_palettes.py", r,
+                   "--output", str(artifacts / "title-exit-palettes")),
+            270,
         ))
     return gates
 

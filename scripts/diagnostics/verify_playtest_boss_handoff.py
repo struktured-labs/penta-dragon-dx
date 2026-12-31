@@ -137,6 +137,9 @@ def broken_control(rom):
             # Track B menu-close-attr; rearm-only reversal of that child.
             lowhealth_candidate_lineage.MENU_CLOSE_SHA:
                 "a9d976ae86c3bee39b7f8d5c6748a4b9db04618f7273f18a897fa69183bf5878",
+            # title-exit-palettes; rearm-only reversal of that child.
+            lowhealth_candidate_lineage.TITLE_EXIT_SHA:
+                "550ff91010b2c9edcb3263f8691f0820ea85397cceb2c32861833bb5b03d43b2",
         }[hashlib.sha256(rom).hexdigest()]
     # The experimental descendant's control retains all low-health changes:
     # revert only prelude rearm. It is not a historical played parent.

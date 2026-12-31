@@ -57,11 +57,17 @@ def main() -> int:
     if out.exists() or (ROOT / "tmp").resolve() not in out.parents:
         p.error("fresh repository tmp output required")
     rom = a.rom.read_bytes()
-    errors = stage.verify_installed(rom)
+    import build_title_exit_palettes as title_exit
+    # The title-exit descendant inherits the menu repair; test that actual ROM
+    # against the same menu-close control.
+    menu_rom = rom
+    if hashlib.sha256(rom).hexdigest() == title_exit.CANDIDATE:
+        menu_rom = title_exit.reconstruct_parent(rom)
+    errors = stage.verify_installed(menu_rom)
     if errors:
         print("FAIL: " + "; ".join(errors)); return 1
     out.mkdir(parents=True)
-    parent = stage.reconstruct_parent(rom)
+    parent = stage.reconstruct_parent(menu_rom)
     (out / "candidate.gb").write_bytes(rom)
     (out / "parent.gb").write_bytes(parent)
     cand = run(out / "candidate.gb", a.state, out / "candidate.txt", a.timeout)

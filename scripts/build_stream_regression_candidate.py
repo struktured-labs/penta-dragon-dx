@@ -195,7 +195,7 @@ def build(output, presentation=False, arena_alias=False, arena_completion_safe=F
           stage1_bronze_spike=False, arena_select_latch=False,
           cave_bonus_attribute_lut=False, menu_font_map_guard=False,
           boss_card_blanking=False,
-          vblank_demo_gate=False, menu_close_attr=False):
+          vblank_demo_gate=False, menu_close_attr=False, title_exit_palettes=False):
     if menu_open_map_hold and not transition_palette_blanking:
         raise ValueError('menu-open map hold requires the transition-palette-blanking chain')
     if death_fade_white and not menu_open_map_hold:
@@ -216,6 +216,8 @@ def build(output, presentation=False, arena_alias=False, arena_completion_safe=F
         raise ValueError('vblank demo gate requires the boss-card-blanking chain')
     if menu_close_attr and not vblank_demo_gate:
         raise ValueError('menu close attribute repair requires the vblank-demo-gate chain')
+    if title_exit_palettes and not menu_close_attr:
+        raise ValueError('title exit palettes requires the menu-close-attr chain')
     if transition_palette_blanking and not soft_reset_cold_init:
         raise ValueError('transition palette blanking requires the soft-reset cold-init chain')
     if soft_reset_cold_init and not native_stage_records:
@@ -513,6 +515,15 @@ def build(output, presentation=False, arena_alias=False, arena_completion_safe=F
                             builder=str(Path(menu_close.__file__).resolve()),
                             builder_sha256=digest(Path(menu_close.__file__).read_bytes())))
         parent = result
+    if title_exit_palettes:
+        # Correct the initial title footer and hide the transition from the title to the banner.
+        import build_title_exit_palettes as title_exit
+        result = title_exit.build(parent, stock)
+        records.append(dict(name='title-exit-palettes', parent_sha256=digest(parent),
+                            candidate_sha256=digest(result),
+                            builder=str(Path(title_exit.__file__).resolve()),
+                            builder_sha256=digest(Path(title_exit.__file__).read_bytes())))
+        parent = result
     if source.read_bytes() != source_bytes:
         raise ValueError('palette source changed during construction')
     (output / 'candidate.gb').write_bytes(parent)
@@ -560,6 +571,7 @@ def build(output, presentation=False, arena_alias=False, arena_completion_safe=F
     receipt['boss_card_blanking'] = boss_card_blanking
     receipt['vblank_demo_gate'] = vblank_demo_gate
     receipt['menu_close_attr'] = menu_close_attr
+    receipt['title_exit_palettes'] = title_exit_palettes
     if release_lock:
         # #34 is closed by the arena-select-latch stage (the old select buffer stays out).
         receipt['deferred_issues'] = [] if arena_select_latch else [34]
@@ -647,6 +659,8 @@ if __name__ == '__main__':
                         help='requires --boss-card-blanking; exact-cycle demo-gated VBlank fast path (#52)')
     parser.add_argument('--menu-close-attr', action='store_true',
                         help='requires --vblank-demo-gate; repaint menu-clobbered window attribute rows at menu close')
+    parser.add_argument('--title-exit-palettes', action='store_true',
+                        help='requires --menu-close-attr; correct initial title footer and black out the title exit')
     args = parser.parse_args()
     print(json.dumps(build(args.output, presentation=args.presentation, arena_alias=args.arena_alias,
                            arena_completion_safe=args.arena_completion_safe,
@@ -674,4 +688,5 @@ if __name__ == '__main__':
                            menu_font_map_guard=args.menu_font_map_guard,
                            boss_card_blanking=args.boss_card_blanking,
                            vblank_demo_gate=args.vblank_demo_gate,
-                           menu_close_attr=args.menu_close_attr), indent=2))
+                           menu_close_attr=args.menu_close_attr,
+                           title_exit_palettes=args.title_exit_palettes), indent=2))

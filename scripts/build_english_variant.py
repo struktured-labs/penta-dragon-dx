@@ -106,6 +106,18 @@ def build(original, dx, ips):
     english = apply_ips(original, parse_ips(ips))
     if hashlib.sha256(english).hexdigest() != ENGLISH_ORIGINAL_SHA:
         raise ValueError('IPS on this original does not give HTI v1.00')
+    # The English font is shifted by one byte. Translate the authenticated parent
+    # DX ROM, then apply the title-exit stage at the English font location.
+    if hashlib.sha256(dx).hexdigest() == "703a499402bcb3f1e14eb6a83421d0e4881e8230a06d8cff5b040f27ab63d9e5":
+        import sys
+        from pathlib import Path
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "diagnostics"))
+        import build_title_exit_palettes as title_exit
+        translated, stats = build(original, title_exit.reconstruct_parent(dx), ips)
+        result = title_exit.build(translated, check_parent=False)
+        if hashlib.sha256(result).hexdigest() != title_exit.ENGLISH_CANDIDATE:
+            raise ValueError("English title-exit candidate identity drift")
+        return result, stats
     r, edits, mirrored = bytearray(dx), 0, 0
     for i in range(len(original)):
         if original[i] == english[i] or i in (0x14D, 0x14E, 0x14F) or TITLE_START <= i < TITLE_END:
