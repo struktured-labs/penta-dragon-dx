@@ -36,8 +36,8 @@ class StreamSourceProfileTests(unittest.TestCase):
         self.assertEqual(profile.PROFILE["name"], "stream-release-lock-original-source-v11")
         self.assertTrue(profile.PROFILE["expanded_ted"])
         self.assertEqual(builder.CONTRACT["candidate_sha256"],
-                         "89ce5a8239448797e2ebe135f4c31c5a4457afe00316b2b3cf721043c51150eb")
-        self.assertEqual(builder.CONTRACT['construction_order'][-23:], [
+                         "703a499402bcb3f1e14eb6a83421d0e4881e8230a06d8cff5b040f27ab63d9e5")
+        self.assertEqual(builder.CONTRACT['construction_order'][-24:], [
             'clean-stage-headers', 'score-oam-publish', 'score-attribute-clear',
             'enemy-projectile-palette', 'boss-prelude-rearm',
             'later-lowhealth-dispatch', 'later-lowhealth-timer-yield',
@@ -47,7 +47,7 @@ class StreamSourceProfileTests(unittest.TestCase):
             'menu-open-map-hold', 'death-fade-white', 'menu-frame-reinstall',
             'stage1-bronze-spike', 'arena-select-latch', 'cave-bonus-attribute-lut',
             'menu-font-map-guard', 'boss-card-blanking', 'vblank-demo-gate',
-            'menu-close-attr'])
+            'menu-close-attr', 'title-exit-palettes'])
         for flag in ('clean_stage_headers', 'score_card_cleanup',
                      'separate_enemy_projectiles', 'boss_prelude_rearm',
                      'later_lowhealth_timer', 'later_lowhealth_camera',
@@ -57,7 +57,7 @@ class StreamSourceProfileTests(unittest.TestCase):
                      'menu_frame_reinstall', 'stage1_bronze_spike',
                      'arena_select_latch', 'cave_bonus_attribute_lut',
                      'menu_font_map_guard', 'boss_card_blanking', 'vblank_demo_gate',
-                     'menu_close_attr'):
+                     'menu_close_attr', 'title_exit_palettes'):
             self.assertIs(builder.FLAGS[flag], True)
         self.assertTrue(builder.CONTRACT["chain_flags"]["release_lock"])
         self.assertEqual(builder.CONTRACT["deferred_issues"], [])

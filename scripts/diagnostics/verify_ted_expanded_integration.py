@@ -321,6 +321,9 @@ def main() -> int:
         import build_menu_font_map_guard as font_guard
         import build_boss_card_blanking as boss_card
         tip = rom
+        import build_title_exit_palettes as title_exit
+        if hashlib.sha256(tip).hexdigest() == title_exit.CANDIDATE:
+            tip = title_exit.reconstruct_parent(tip)
         if hashlib.sha256(tip).hexdigest() == boss_card.CANDIDATE:
             tip = boss_card.reconstruct_parent(tip)
         import build_menu_close_attr as menu_close

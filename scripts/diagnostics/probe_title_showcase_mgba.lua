@@ -163,9 +163,15 @@ callbacks:add("frame", function()
                 )
                 -- BGP=$00 maps every pixel to DMG color zero. Stock uses this
                 -- fully white startup hold before any title art is visible.
-                -- Preserve it as explicit rendered evidence, but never let it
-                -- exempt a CRAM mismatch under a visible BGP mapping.
-                if bgp == 0 then
+                -- The first sample after the title exit is intentionally black:
+                -- scene 1C starts with BGP=$FF and black BG0 palette before the
+                -- banner colors are restored. All other samples remain strict.
+                local title_exit_black = (
+                    scene == 0x1C and scene_elapsed == 15
+                    and bgp == 0xFF
+                    and bg0_actual == "0000000000000000"
+                )
+                if bgp == 0 or title_exit_black then
                     cram_blank_transition_samples =
                         cram_blank_transition_samples + 1
                     if #cram_blank_transition_details < 16 then
