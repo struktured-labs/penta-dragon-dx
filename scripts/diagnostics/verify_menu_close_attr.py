@@ -62,6 +62,9 @@ def main() -> int:
     # against the same menu-close control.
     import build_opening_story_ffc1 as opening_story
     menu_rom = rom
+    import build_stage01_story_exit as stage01
+    if hashlib.sha256(menu_rom).hexdigest() == stage01.CANDIDATE:
+        menu_rom = stage01.reconstruct_parent(menu_rom)
     if hashlib.sha256(menu_rom).hexdigest() == opening_story.CANDIDATE:
         menu_rom = opening_story.reconstruct_parent(menu_rom)
     if hashlib.sha256(menu_rom).hexdigest() == title_exit.CANDIDATE:

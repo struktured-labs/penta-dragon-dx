@@ -106,6 +106,16 @@ def build(original, dx, ips):
     english = apply_ips(original, parse_ips(ips))
     if hashlib.sha256(english).hexdigest() != ENGLISH_ORIGINAL_SHA:
         raise ValueError('IPS on this original does not give HTI v1.00')
+    if hashlib.sha256(dx).hexdigest() == "c2bc4f89caa7ad50caeafd018e31dcebc89a049095a4fe1c774b6be949aff8f7":
+        import sys
+        from pathlib import Path
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "diagnostics"))
+        import build_stage01_story_exit as stage01
+        translated, stats = build(original, stage01.reconstruct_parent(dx), ips)
+        result = stage01.build(translated, check_parent=False)
+        if hashlib.sha256(result).hexdigest() != stage01.ENGLISH_CANDIDATE:
+            raise ValueError("English stage01-story-exit candidate identity drift")
+        return result, stats
     if hashlib.sha256(dx).hexdigest() == "71cdb29358077d4f277f1d047ed81631b2ea4c6c63d968c13d6868f72ddd0917":
         import sys
         from pathlib import Path

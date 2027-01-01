@@ -1650,7 +1650,8 @@ def build_gates(
     # attributes after the menu closes; the exact parent is the negative control.
     if candidate_sha256 in (lowhealth_candidate_lineage.MENU_CLOSE_SHA,
                             lowhealth_candidate_lineage.TITLE_EXIT_SHA,
-                            lowhealth_candidate_lineage.OPENING_STORY_FFC1_SHA):
+                            lowhealth_candidate_lineage.OPENING_STORY_FFC1_SHA,
+                            lowhealth_candidate_lineage.STAGE01_STORY_EXIT_SHA):
         gates.append(Gate(
             "menu_close_attr_repro",
             script("scripts/diagnostics/verify_menu_close_attr.py", r,
@@ -1659,19 +1660,28 @@ def build_gates(
             240,
         ))
     if candidate_sha256 in (lowhealth_candidate_lineage.TITLE_EXIT_SHA,
-                            lowhealth_candidate_lineage.OPENING_STORY_FFC1_SHA):
+                            lowhealth_candidate_lineage.OPENING_STORY_FFC1_SHA,
+                            lowhealth_candidate_lineage.STAGE01_STORY_EXIT_SHA):
         gates.append(Gate(
             "title_exit_palettes",
             script("scripts/diagnostics/verify_title_exit_palettes.py", r,
                    "--output", str(artifacts / "title-exit-palettes")),
             270,
         ))
-    if candidate_sha256 == lowhealth_candidate_lineage.OPENING_STORY_FFC1_SHA:
+    if candidate_sha256 in (lowhealth_candidate_lineage.OPENING_STORY_FFC1_SHA,
+                            lowhealth_candidate_lineage.STAGE01_STORY_EXIT_SHA):
         gates.append(Gate(
             "opening_story_ffc1",
             script("scripts/diagnostics/verify_opening_story_ffc1.py", r,
                    "--output", str(artifacts / "opening-story-ffc1")),
             300,
+        ))
+    if candidate_sha256 == lowhealth_candidate_lineage.STAGE01_STORY_EXIT_SHA:
+        gates.append(Gate(
+            "stage01_story_exit",
+            script("scripts/diagnostics/verify_stage01_story_exit.py", r,
+                   "--output", str(artifacts / "stage01-story-exit")),
+            600,
         ))
     return gates
 

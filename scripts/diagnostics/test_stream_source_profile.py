@@ -57,7 +57,7 @@ class StreamSourceProfileTests(unittest.TestCase):
                      'menu_frame_reinstall', 'stage1_bronze_spike',
                      'arena_select_latch', 'cave_bonus_attribute_lut',
                      'menu_font_map_guard', 'boss_card_blanking', 'vblank_demo_gate',
-                     'menu_close_attr', 'title_exit_palettes', 'opening_story_ffc1'):
+                     'menu_close_attr', 'title_exit_palettes', 'opening_story_ffc1', 'stage01_story_exit'):
             self.assertIs(builder.FLAGS[flag], True)
         self.assertTrue(builder.CONTRACT["chain_flags"]["release_lock"])
         self.assertEqual(builder.CONTRACT["deferred_issues"], [])

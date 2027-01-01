@@ -143,6 +143,9 @@ def broken_control(rom):
             # opening-story-ffc1; rearm-only reversal of that child.
             lowhealth_candidate_lineage.OPENING_STORY_FFC1_SHA:
                 "91abef7a48259acbeb7c1180e0d29e85822a330e98d6033417fd6e4651e48a31",
+            # stage01-story-exit; rearm-only reversal of that child.
+            lowhealth_candidate_lineage.STAGE01_STORY_EXIT_SHA:
+                "6339d4e3e5c9ec9291fab2bd6ac0e8a6f7535e6cb848d499b03ec0d328835b6e",
         }[hashlib.sha256(rom).hexdigest()]
     # The experimental descendant's control retains all low-health changes:
     # revert only prelude rearm. It is not a historical played parent.

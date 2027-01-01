@@ -55,8 +55,11 @@ def main() -> int:
     rom = a.rom.read_bytes()
     import build_opening_story_ffc1 as opening_story
     title_rom = rom
-    if hashlib.sha256(rom).hexdigest() == opening_story.CANDIDATE:
-        title_rom = opening_story.reconstruct_parent(rom)
+    import build_stage01_story_exit as stage01
+    if hashlib.sha256(title_rom).hexdigest() == stage01.CANDIDATE:
+        title_rom = stage01.reconstruct_parent(title_rom)
+    if hashlib.sha256(title_rom).hexdigest() == opening_story.CANDIDATE:
+        title_rom = opening_story.reconstruct_parent(title_rom)
     errors = stage.verify_installed(title_rom)
     if errors:
         print("FAIL: " + "; ".join(errors))
