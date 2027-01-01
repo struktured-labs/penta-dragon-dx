@@ -60,9 +60,12 @@ def main() -> int:
     import build_title_exit_palettes as title_exit
     # The title-exit descendant inherits the menu repair; test that actual ROM
     # against the same menu-close control.
+    import build_opening_story_ffc1 as opening_story
     menu_rom = rom
-    if hashlib.sha256(rom).hexdigest() == title_exit.CANDIDATE:
-        menu_rom = title_exit.reconstruct_parent(rom)
+    if hashlib.sha256(menu_rom).hexdigest() == opening_story.CANDIDATE:
+        menu_rom = opening_story.reconstruct_parent(menu_rom)
+    if hashlib.sha256(menu_rom).hexdigest() == title_exit.CANDIDATE:
+        menu_rom = title_exit.reconstruct_parent(menu_rom)
     errors = stage.verify_installed(menu_rom)
     if errors:
         print("FAIL: " + "; ".join(errors)); return 1

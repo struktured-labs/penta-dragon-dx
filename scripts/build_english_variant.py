@@ -106,6 +106,16 @@ def build(original, dx, ips):
     english = apply_ips(original, parse_ips(ips))
     if hashlib.sha256(english).hexdigest() != ENGLISH_ORIGINAL_SHA:
         raise ValueError('IPS on this original does not give HTI v1.00')
+    if hashlib.sha256(dx).hexdigest() == "71cdb29358077d4f277f1d047ed81631b2ea4c6c63d968c13d6868f72ddd0917":
+        import sys
+        from pathlib import Path
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "diagnostics"))
+        import build_opening_story_ffc1 as opening_story
+        translated, stats = build(original, opening_story.reconstruct_parent(dx), ips)
+        result = opening_story.build(translated, check_parent=False)
+        if hashlib.sha256(result).hexdigest() != opening_story.ENGLISH_CANDIDATE:
+            raise ValueError("English opening-story-ffc1 candidate identity drift")
+        return result, stats
     # The English font is shifted by one byte. Translate the authenticated parent
     # DX ROM, then apply the title-exit stage at the English font location.
     if hashlib.sha256(dx).hexdigest() == "703a499402bcb3f1e14eb6a83421d0e4881e8230a06d8cff5b040f27ab63d9e5":
