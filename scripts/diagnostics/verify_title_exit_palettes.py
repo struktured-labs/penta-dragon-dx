@@ -53,11 +53,15 @@ def main() -> int:
     if out.exists() or (ROOT / "tmp").resolve() not in out.parents:
         p.error("fresh repository tmp output required")
     rom = a.rom.read_bytes()
-    errors = stage.verify_installed(rom)
+    import build_opening_story_ffc1 as opening_story
+    title_rom = rom
+    if hashlib.sha256(rom).hexdigest() == opening_story.CANDIDATE:
+        title_rom = opening_story.reconstruct_parent(rom)
+    errors = stage.verify_installed(title_rom)
     if errors:
         print("FAIL: " + "; ".join(errors))
         return 1
-    parent = stage.reconstruct_parent(rom)
+    parent = stage.reconstruct_parent(title_rom)
     out.mkdir(parents=True)
     (out / "candidate.gb").write_bytes(rom)
     (out / "parent.gb").write_bytes(parent)
