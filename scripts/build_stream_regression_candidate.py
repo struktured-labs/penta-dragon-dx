@@ -196,7 +196,8 @@ def build(output, presentation=False, arena_alias=False, arena_completion_safe=F
           cave_bonus_attribute_lut=False, menu_font_map_guard=False,
           boss_card_blanking=False,
           vblank_demo_gate=False, menu_close_attr=False, title_exit_palettes=False,
-          opening_story_ffc1=False):
+          opening_story_ffc1=False,
+          stage01_story_exit=False):
     if menu_open_map_hold and not transition_palette_blanking:
         raise ValueError('menu-open map hold requires the transition-palette-blanking chain')
     if death_fade_white and not menu_open_map_hold:
@@ -221,6 +222,8 @@ def build(output, presentation=False, arena_alias=False, arena_completion_safe=F
         raise ValueError('title exit palettes requires the menu-close-attr chain')
     if opening_story_ffc1 and not title_exit_palettes:
         raise ValueError('opening story FFC1 fix requires the title-exit-palettes chain')
+    if stage01_story_exit and not opening_story_ffc1:
+        raise ValueError('stage01 story exit requires the opening-story-ffc1 chain')
     if transition_palette_blanking and not soft_reset_cold_init:
         raise ValueError('transition palette blanking requires the soft-reset cold-init chain')
     if soft_reset_cold_init and not native_stage_records:
@@ -536,6 +539,15 @@ def build(output, presentation=False, arena_alias=False, arena_completion_safe=F
                             builder=str(Path(opening_story.__file__).resolve()),
                             builder_sha256=digest(Path(opening_story.__file__).read_bytes())))
         parent = result
+    if stage01_story_exit:
+        # Clear leftover story attributes on the real-story exit before STAGE 01.
+        import build_stage01_story_exit as stage01
+        result = stage01.build(parent, stock)
+        records.append(dict(name='stage01-story-exit', parent_sha256=digest(parent),
+                            candidate_sha256=digest(result),
+                            builder=str(Path(stage01.__file__).resolve()),
+                            builder_sha256=digest(Path(stage01.__file__).read_bytes())))
+        parent = result
     if source.read_bytes() != source_bytes:
         raise ValueError('palette source changed during construction')
     (output / 'candidate.gb').write_bytes(parent)
@@ -584,6 +596,7 @@ def build(output, presentation=False, arena_alias=False, arena_completion_safe=F
     receipt['vblank_demo_gate'] = vblank_demo_gate
     receipt['menu_close_attr'] = menu_close_attr
     receipt['title_exit_palettes'] = title_exit_palettes
+    receipt['stage01_story_exit'] = stage01_story_exit
     receipt['opening_story_ffc1'] = opening_story_ffc1
     if release_lock:
         # #34 is closed by the arena-select-latch stage (the old select buffer stays out).
@@ -676,6 +689,8 @@ if __name__ == '__main__':
                         help='requires --menu-close-attr; correct initial title footer and black out the title exit')
     parser.add_argument('--opening-story-ffc1', action='store_true',
                         help='requires --title-exit-palettes; clear FFC1 on OPENING START so story palettes load on every path')
+    parser.add_argument('--stage01-story-exit', action='store_true',
+                        help='requires --opening-story-ffc1; clear leftover story attributes before the STAGE 01 splash')
     args = parser.parse_args()
     print(json.dumps(build(args.output, presentation=args.presentation, arena_alias=args.arena_alias,
                            arena_completion_safe=args.arena_completion_safe,
@@ -705,4 +720,5 @@ if __name__ == '__main__':
                            vblank_demo_gate=args.vblank_demo_gate,
                            menu_close_attr=args.menu_close_attr,
                            title_exit_palettes=args.title_exit_palettes,
-                           opening_story_ffc1=args.opening_story_ffc1), indent=2))
+                           opening_story_ffc1=args.opening_story_ffc1,
+                           stage01_story_exit=args.stage01_story_exit), indent=2))

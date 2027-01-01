@@ -67,6 +67,9 @@ def main() -> int:
     if out.exists() or (ROOT / "tmp").resolve() not in out.parents:
         p.error("fresh repository tmp output required")
     rom = a.rom.read_bytes()
+    import build_stage01_story_exit as stage01
+    if hashlib.sha256(rom).hexdigest() == stage01.CANDIDATE:
+        rom = stage01.reconstruct_parent(rom)
     errors = stage.verify_installed(rom)
     if errors:
         print("FAIL: " + "; ".join(errors))

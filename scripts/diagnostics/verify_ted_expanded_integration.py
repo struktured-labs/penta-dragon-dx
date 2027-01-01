@@ -322,6 +322,9 @@ def main() -> int:
         import build_boss_card_blanking as boss_card
         tip = rom
         import build_opening_story_ffc1 as opening_story
+        import build_stage01_story_exit as stage01
+        if hashlib.sha256(tip).hexdigest() == stage01.CANDIDATE:
+            tip = stage01.reconstruct_parent(tip)
         if hashlib.sha256(tip).hexdigest() == opening_story.CANDIDATE:
             tip = opening_story.reconstruct_parent(tip)
         import build_title_exit_palettes as title_exit
